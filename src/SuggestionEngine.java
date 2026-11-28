@@ -5,6 +5,10 @@ Chooses the sequence that is the strongest candidate for replay.
  */
 public class SuggestionEngine {
 
+    private static final double MATCH_LENGTH_WEIGHT = 0.40;
+    private static final double FEEDBACK_WEIGHT = 0.50;
+    private static final double DETECTION_WEIGHT = 0.10;
+
     private final SequenceStore sequenceStore;
 
     public SuggestionEngine() {
@@ -16,69 +20,66 @@ public class SuggestionEngine {
     }
 
     /*
-     Selects the best sequence match.
-     
-     Prefer the longest match. If lengths are equal, use feedback and history
-     to decide which one to suggest.
+     Selects the best sequence match using a weighted score for match length,
+     user feedback, and detection frequency.
      */
     public Sequence chooseBestMatch(List<Sequence> matches) {
         if (matches == null || matches.isEmpty()) {
             return null;
         }
 
+        int maxLength = 0;
+        for (Sequence candidate : matches) {
+            if (candidate != null) {
+                maxLength = Math.max(maxLength, candidate.size());
+            }
+        }
+
         Sequence best = null;
-        SequenceStats bestStats = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
 
         for (Sequence candidate : matches) {
             if (candidate == null) {
                 continue;
             }
 
-            SequenceStats candidateStats = getStats(candidate);
-            if (best == null || isBetter(candidate, candidateStats, best, bestStats)) {
+            double candidateScore = score(candidate, getStats(candidate), maxLength);
+            if (best == null || candidateScore > bestScore
+                    || (candidateScore == bestScore && hasPreferredId(candidate, best))) {
                 best = candidate;
-                bestStats = candidateStats;
+                bestScore = candidateScore;
             }
         }
 
         return best;
     }
 
-    private boolean isBetter(Sequence candidate, SequenceStats candidateStats,
-                             Sequence current, SequenceStats currentStats) {
-        if (candidate.size() != current.size()) {
-            return candidate.size() > current.size();
+    private double score(Sequence sequence, SequenceStats stats, int maxLength) {
+        double lengthScore = maxLength == 0 ? 0.0 : (double) sequence.size() / maxLength;
+        if (stats == null) {
+            return MATCH_LENGTH_WEIGHT * lengthScore;
         }
 
-        double candidateApprovalRate = approvalRate(candidateStats);
-        double currentApprovalRate = approvalRate(currentStats);
-        if (candidateApprovalRate != currentApprovalRate) {
-            return candidateApprovalRate > currentApprovalRate;
-        }
+        long decisions = (long) stats.getApprovalCount() + stats.getDismissalCount();
+        double approvalRate = decisions <= 0
+                ? 0.0
+                : (double) stats.getApprovalCount() / decisions;
+        double decisionConfidence = decisions <= 0
+                ? 0.0
+                : (double) decisions / (decisions + 1.0);
+        double feedbackScore = approvalRate * decisionConfidence;
 
-        int candidateNetApprovals =
-                candidateStats.getApprovalCount() - candidateStats.getDismissalCount();
-        int currentNetApprovals =
-                currentStats.getApprovalCount() - currentStats.getDismissalCount();
-        if (candidateNetApprovals != currentNetApprovals) {
-            return candidateNetApprovals > currentNetApprovals;
-        }
+        int detections = Math.max(0, stats.getDetectionCount());
+        double detectionPopularity = (double) detections / (detections + 1.0);
 
-        if (candidateStats.getDetectionCount() != currentStats.getDetectionCount()) {
-            return candidateStats.getDetectionCount() > currentStats.getDetectionCount();
-        }
-
-        if (candidateStats.getDismissalCount() != currentStats.getDismissalCount()) {
-            return candidateStats.getDismissalCount() < currentStats.getDismissalCount();
-        }
-
-        return candidate.getId() >= 0
-                && (current.getId() < 0 || candidate.getId() < current.getId());
+        return MATCH_LENGTH_WEIGHT * lengthScore
+                + FEEDBACK_WEIGHT * feedbackScore
+                + DETECTION_WEIGHT * detectionPopularity;
     }
 
-    private double approvalRate(SequenceStats stats) {
-        int decisions = stats.getApprovalCount() + stats.getDismissalCount();
-        return decisions == 0 ? 0.0 : (double) stats.getApprovalCount() / decisions;
+    private boolean hasPreferredId(Sequence candidate, Sequence current) {
+        return candidate.getId() >= 0
+                && (current.getId() < 0 || candidate.getId() < current.getId());
     }
 
     private SequenceStats getStats(Sequence sequence) {
