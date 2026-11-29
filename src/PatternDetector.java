@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 public class PatternDetector {
-    private static final int MIN_MATCH_LENGTH = 3;
+    private static final int MIN_MATCH_LENGTH = 36;
 
     private final SequenceStore sequenceStore;
     private final InputTracker inputTracker;
