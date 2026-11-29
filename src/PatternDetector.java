@@ -58,11 +58,11 @@ public class PatternDetector {
         // Remove the oldest action until the buffer can start a saved sequence.
         buffer.subList(0, firstMatchingStart).clear();
 
-        return new ArrayList<>(matchLengths.keySet());
-    }
+        for (Sequence sequence : matchLengths.keySet()) {
+            sequenceStore.recordDetection(sequence.getId());
+        }
 
-    public int getMatchLength() {
-        return matchLengths.isEmpty() ? 0 : matchLengths.values().iterator().next();
+        return new ArrayList<>(matchLengths.keySet());
     }
 
     public int getMatchLength(Sequence sequence) {

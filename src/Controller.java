@@ -11,22 +11,21 @@ public class Controller {
     private ReplayEngine replayEngine;
     private NotifPopup notifPopup;
     private SuggestionEngine suggestionEngine;
+    private final SequenceStore sequenceStore;
 
     public Controller(PatternDetector patternDetector, ReplayEngine replayEngine,
                       NotifPopup notifPopup, InputTracker inputTracker,
-                      SuggestionEngine suggestionEngine) {
+                      SuggestionEngine suggestionEngine, SequenceStore sequenceStore) {
         this.patternDetector = patternDetector;
         this.replayEngine = replayEngine;
         this.notifPopup = notifPopup;
         this.inputTracker = inputTracker;
         this.suggestionEngine = suggestionEngine;
+        this.sequenceStore = sequenceStore;
     }
 
     // This should be called by InputTracker and pass the Action Object created from user input.
     public void handleAction(Action action) {
-
-        // Take in the action object made from the user input, compare with SequenceStore,
-        // And then return the longest matched Sequence. Don't do anything if there wasn't a match.
 
         List<Sequence> matches = patternDetector.processActionMatches(action);
         Sequence match = suggestionEngine.chooseBestMatch(matches);
@@ -52,8 +51,11 @@ public class Controller {
              * Setting it to false resumes recording user inputs.
              */
             if (approved) {
+                sequenceStore.recordApproval(match.getId());
                 replayWithStopButton(match.getRemainingActions(matchedLength));
                 patternDetector.clearBuffer();
+            } else {
+                sequenceStore.recordDismissal(match.getId());
             }
         } finally {
             inputTracker.setPaused(false);

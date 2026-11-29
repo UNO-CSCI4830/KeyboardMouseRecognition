@@ -1,5 +1,3 @@
-
-
 public class Main {
 
     public static void main(String[] args) {
@@ -24,7 +22,9 @@ public class Main {
         SuggestionEngine suggestionEngine = new SuggestionEngine(sequenceStore);
 
         // Application coordinator
-        Controller controller = new Controller(patternDetector, replayEngine, notifPopup, inputTracker, suggestionEngine);
+        Controller controller = new Controller(
+                patternDetector, replayEngine, notifPopup, inputTracker,
+                suggestionEngine, sequenceStore);
 
         inputTracker.setListener(controller::handleAction);
         System.out.println("Automation Assistant Started");
