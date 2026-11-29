@@ -1,5 +1,7 @@
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class PatternDetector {
     private static final int MIN_MATCH_LENGTH = 3;
@@ -7,7 +9,7 @@ public class PatternDetector {
     private final SequenceStore sequenceStore;
     private final InputTracker inputTracker;
     private final List<Action> buffer = new ArrayList<>();
-    private int matchLength;
+    private final Map<Sequence, Integer> matchLengths = new LinkedHashMap<>();
 
     public PatternDetector(SequenceStore sequenceStore, InputTracker inputTracker) {
         if (sequenceStore == null) {
@@ -27,50 +29,52 @@ public class PatternDetector {
         }
 
         // Keeps the action in the buffer even when a held key blocks suggestions.
-
         buffer.add(action);
+        matchLengths.clear();
 
         if (!inputTracker.isKeyboardIdle()) {
-            matchLength = 0;
             return new ArrayList<>();
         }
 
-        List<Sequence> matches = findMatches();
+        List<Sequence> savedSequences = sequenceStore.getSequences();
+        int firstMatchingStart = buffer.size();
+
+        for (int start = 0; start < buffer.size(); start++) {
+            List<Action> prefix = buffer.subList(start, buffer.size());
+
+            for (Sequence sequence : savedSequences) {
+                if (!sequence.startsWith(prefix)) {
+                    continue;
+                }
+
+                firstMatchingStart = Math.min(firstMatchingStart, start);
+
+                if (prefix.size() >= MIN_MATCH_LENGTH) {
+                    matchLengths.putIfAbsent(sequence, prefix.size());
+                }
+            }
+        }
 
         // Remove the oldest action until the buffer can start a saved sequence.
+        buffer.subList(0, firstMatchingStart).clear();
 
-        while (matches.isEmpty() && !buffer.isEmpty()) {
-            buffer.remove(0);
-            matches = findMatches();
-        }
-
-        if (matches.isEmpty() || buffer.size() < MIN_MATCH_LENGTH) {
-            matchLength = 0;
-            return new ArrayList<>();
-        }
-
-        matchLength = buffer.size();
-        return matches;
+        return new ArrayList<>(matchLengths.keySet());
     }
 
     public int getMatchLength() {
-        return matchLength;
+        return matchLengths.isEmpty() ? 0 : matchLengths.values().iterator().next();
+    }
+
+    public int getMatchLength(Sequence sequence) {
+        Integer length = matchLengths.get(sequence);
+        if (length == null) {
+            throw new IllegalArgumentException("Sequence is not a current match");
+        }
+        return length;
     }
 
     public void clearBuffer() {
         buffer.clear();
-        matchLength = 0;
-    }
-
-    private List<Sequence> findMatches() {
-        List<Sequence> matches = new ArrayList<>();
-
-        for (Sequence sequence : sequenceStore.getSequences()) {
-            if (sequence.startsWith(buffer)) {
-                matches.add(sequence);
-            }
-        }
-
-        return matches;
+        matchLengths.clear();
     }
 }

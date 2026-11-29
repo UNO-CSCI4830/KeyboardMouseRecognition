@@ -10,13 +10,16 @@ public class Controller {
     private PatternDetector patternDetector;
     private ReplayEngine replayEngine;
     private NotifPopup notifPopup;
+    private SuggestionEngine suggestionEngine;
 
     public Controller(PatternDetector patternDetector, ReplayEngine replayEngine,
-                      NotifPopup notifPopup, InputTracker inputTracker) {
+                      NotifPopup notifPopup, InputTracker inputTracker,
+                      SuggestionEngine suggestionEngine) {
         this.patternDetector = patternDetector;
         this.replayEngine = replayEngine;
         this.notifPopup = notifPopup;
         this.inputTracker = inputTracker;
+        this.suggestionEngine = suggestionEngine;
     }
 
     // This should be called by InputTracker and pass the Action Object created from user input.
@@ -25,18 +28,14 @@ public class Controller {
         // Take in the action object made from the user input, compare with SequenceStore,
         // And then return the longest matched Sequence. Don't do anything if there wasn't a match.
 
-        Sequence match = null;
-
-        for (Sequence candidate : patternDetector.processActionMatches(action)) {
-            if (match == null || candidate.size() > match.size()) {
-                match = candidate;
-            }
-        }
+        List<Sequence> matches = patternDetector.processActionMatches(action);
+        Sequence match = suggestionEngine.chooseBestMatch(matches);
 
         if (match == null) {
             return;
-        }        
-        
+        }
+
+        int matchedLength = patternDetector.getMatchLength(match);
         inputTracker.setPaused(true);
 
         // Make the Notification for approval show up, and return true or false to whether user wants automation
@@ -53,8 +52,7 @@ public class Controller {
              * Setting it to false resumes recording user inputs.
              */
             if (approved) {
-                replayWithStopButton(
-                        match.getRemainingActions(patternDetector.getMatchLength()));
+                replayWithStopButton(match.getRemainingActions(matchedLength));
                 patternDetector.clearBuffer();
             }
         } finally {
