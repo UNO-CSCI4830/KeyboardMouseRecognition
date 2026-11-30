@@ -3,8 +3,8 @@ import java.util.List;
 // Decides which action lists are worth saving as sequences
 public class SequenceLearner {
 
-    // PatternDetector needs 3 matched actions plus at least 1 left to replay
-    private static final int MIN_SEQUENCE_LENGTH = 4;
+    // 36 actions to save a sequence (PatternDetector matches on 12)
+    private static final int MIN_SEQUENCE_LENGTH = 36;
 
     private final SequenceStore sequenceStore;
 
