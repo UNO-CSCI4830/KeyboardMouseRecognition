@@ -29,7 +29,7 @@ public class Main {
         new TrayMenu(settingsPage, inputTracker).install();
 
         // Business logic
-        PatternDetector patternDetector = new PatternDetector(sequenceStore, inputTracker);
+        PatternDetector patternDetector = new PatternDetector(sequenceStore);
         ReplayEngine replayEngine = new ReplayEngine();
 
         // Application coordinator
