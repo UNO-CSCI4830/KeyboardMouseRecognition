@@ -1,3 +1,4 @@
+-- When making changes, make sure to check if the cache will need updating too.
 CREATE TABLE IF NOT EXISTS Sequence (
     SequenceID INTEGER PRIMARY KEY AUTOINCREMENT
 );
