@@ -17,7 +17,7 @@ public class Main {
         InputTracker inputTracker = new InputTracker();
 
         // Business logic
-        PatternDetector patternDetector = new PatternDetector(sequenceStore, inputTracker);
+        PatternDetector patternDetector = new PatternDetector(sequenceStore);
         ReplayEngine replayEngine = new ReplayEngine();
         SuggestionEngine suggestionEngine = new SuggestionEngine(sequenceStore);
 

@@ -3,8 +3,11 @@ import java.awt.event.InputEvent;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 public class ReplayEngine {
+
+    private static final long STOP_CHECK_INTERVAL_MS = 20;
 
     private Robot robot;
 
@@ -28,19 +31,33 @@ public class ReplayEngine {
 
         try {
             for (Action action : actions) {
+                waitForActionDelay(action.getDelayMs());
+
                 if (stopRequested) {
                     break;
                 }
 
                 execute(action);
-                robot.delay(30);
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } finally {
             for (int keyCode : keysHeld) {
                 robot.keyRelease(keyCode);
             }
 
             keysHeld.clear();
+        }
+    }
+
+    private void waitForActionDelay(int delayMs) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delayMs);
+        long checkInterval = TimeUnit.MILLISECONDS.toNanos(STOP_CHECK_INTERVAL_MS);
+        long remaining = deadline - System.nanoTime();
+
+        while (!stopRequested && remaining > 0) {
+            TimeUnit.NANOSECONDS.sleep(Math.min(remaining, checkInterval));
+            remaining = deadline - System.nanoTime();
         }
     }
 
@@ -127,7 +144,6 @@ public class ReplayEngine {
 
         int x = Integer.parseInt(coords[0]);
         int y = Integer.parseInt(coords[1]);
-
         robot.mouseMove(x, y);
     }
 
