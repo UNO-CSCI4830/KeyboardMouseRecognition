@@ -1,7 +1,3 @@
-import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.SwingUtilities;
-import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 
 public class Controller {
@@ -52,54 +48,13 @@ public class Controller {
              */
             if (approved) {
                 sequenceStore.recordApproval(match.getId());
-                replayWithStopButton(match.getRemainingActions(matchedLength));
+                replayEngine.replay(match.getRemainingActions(matchedLength));
                 patternDetector.clearBuffer();
             } else {
                 sequenceStore.recordDismissal(match.getId());
             }
         } finally {
             inputTracker.setPaused(false);
-        }
-    }
-
-    private void replayWithStopButton(List<Action> actions) {
-        JDialog[] stopDialog = new JDialog[1];
-
-        try {
-            SwingUtilities.invokeAndWait(() -> {
-                JButton stopButton = new JButton("Stop");
-
-                stopButton.addActionListener(e -> {
-                    replayEngine.stop();
-                    stopButton.setEnabled(false);
-                });
-
-                JDialog dialog = new JDialog();
-                dialog.setTitle("Replay");
-                dialog.setModal(false);
-                dialog.setAlwaysOnTop(true);
-                dialog.setFocusableWindowState(false);
-                dialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-                dialog.add(stopButton);
-                dialog.pack();
-                dialog.setLocationRelativeTo(null);
-
-                stopDialog[0] = dialog;
-                dialog.setVisible(true);
-            });
-
-            replayEngine.replay(actions);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Interrupted while opening the Stop window", e);
-        } catch (InvocationTargetException e) {
-            throw new RuntimeException("Couldn't open the Stop window", e.getCause());
-        } finally {
-            SwingUtilities.invokeLater(() -> {
-                if (stopDialog[0] != null) {
-                    stopDialog[0].dispose();
-                }
-            });
         }
     }
 }
