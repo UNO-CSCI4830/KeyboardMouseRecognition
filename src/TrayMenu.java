@@ -11,7 +11,7 @@ import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.io.InputStream;
 
-// System tray icon: double-click or right-click > Settings opens the settings page.
+// System Tray: double-click/right-click>Settings for settings
 public class TrayMenu {
 
     private final SettingsPage settingsPage;
@@ -63,16 +63,16 @@ public class TrayMenu {
     private static Image loadIcon() {
         try (InputStream in = TrayMenu.class.getResourceAsStream("/tray-icon.png")) {
             if (in == null) {
-                System.out.println("[TrayMenu] tray-icon.png not found on the classpath");
+                System.out.println("[TrayMenu] tray-icon.png not found");
                 return null;
             }
             Image image = ImageIO.read(in);
             if (image == null) {
-                System.out.println("[TrayMenu] tray-icon.png isn't a readable image");
+                System.out.println("[TrayMenu] tray-icon.png read error [null]");
             }
             return image;
         } catch (IOException e) {
-            System.out.println("[TrayMenu] Couldn't read tray-icon.png: " + e.getMessage());
+            System.out.println("[TrayMenu] tray-icon.png read error [IOException]" + e.getMessage());
             return null;
         }
     }
