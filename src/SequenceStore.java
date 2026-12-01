@@ -1,4 +1,10 @@
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -261,8 +267,7 @@ public class SequenceStore {
         String sql =
                 """
                 UPDATE SequenceStats
-                SET ApprovalCount = ApprovalCount + 1,
-                    LastApproved = CURRENT_TIMESTAMP
+                SET ApprovalCount = ApprovalCount + 1
                 WHERE SequenceID = ?
                 """;
 
@@ -300,8 +305,7 @@ public class SequenceStore {
         String sql =
                 """
                 UPDATE SequenceStats
-                SET DetectionCount = DetectionCount + 1,
-                    LastSuggested = CURRENT_TIMESTAMP
+                SET DetectionCount = DetectionCount + 1
                 WHERE SequenceID = ?
                 """;
 
