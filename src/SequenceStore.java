@@ -245,9 +245,7 @@ public class SequenceStore {
                     rs.getInt("DetectionCount"),
                     rs.getInt("ApprovalCount"),
                     rs.getInt("DismissalCount"),
-                    rs.getDouble("ReplaySpeed"),
-                    rs.getTimestamp("LastSuggested"),
-                    rs.getTimestamp("LastApproved")
+                    rs.getDouble("ReplaySpeed")
                 );
             }
 
@@ -261,8 +259,7 @@ public class SequenceStore {
         String sql =
                 """
                 UPDATE SequenceStats
-                SET ApprovalCount = ApprovalCount + 1,
-                    LastApproved = CURRENT_TIMESTAMP
+                SET ApprovalCount = ApprovalCount + 1
                 WHERE SequenceID = ?
                 """;
 
@@ -300,8 +297,7 @@ public class SequenceStore {
         String sql =
                 """
                 UPDATE SequenceStats
-                SET DetectionCount = DetectionCount + 1,
-                    LastSuggested = CURRENT_TIMESTAMP
+                SET DetectionCount = DetectionCount + 1
                 WHERE SequenceID = ?
                 """;
 
