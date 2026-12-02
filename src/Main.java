@@ -1,5 +1,3 @@
-
-
 public class Main {
 
     public static void main(String[] args) {
@@ -19,11 +17,14 @@ public class Main {
         InputTracker inputTracker = new InputTracker();
 
         // Business logic
-        PatternDetector patternDetector = new PatternDetector(sequenceStore);
+        PatternDetector patternDetector = new PatternDetector(sequenceStore, inputTracker);
         ReplayEngine replayEngine = new ReplayEngine();
+        SuggestionEngine suggestionEngine = new SuggestionEngine(sequenceStore);
 
         // Application coordinator
-        Controller controller = new Controller(patternDetector, replayEngine, notifPopup, inputTracker);
+        Controller controller = new Controller(
+                patternDetector, replayEngine, notifPopup, inputTracker,
+                suggestionEngine, sequenceStore);
 
         inputTracker.setListener(controller::handleAction);
         System.out.println("Automation Assistant Started");
