@@ -5,7 +5,6 @@ public class Main {
         // Initialize Swing UI components to not look terrible
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
-
         // Core data/storage component
         SequenceStore sequenceStore = new SequenceStore("automation.db");
         Runtime.getRuntime().addShutdownHook(new Thread(() -> sequenceStore.close()));
@@ -17,6 +16,7 @@ public class Main {
         InputTracker inputTracker = new InputTracker();
 
         // Business logic
+        SequenceLearner sequenceLearner = new SequenceLearner(sequenceStore); 
         PatternDetector patternDetector = new PatternDetector(sequenceStore, inputTracker);
         ReplayEngine replayEngine = new ReplayEngine();
         SuggestionEngine suggestionEngine = new SuggestionEngine(sequenceStore);
