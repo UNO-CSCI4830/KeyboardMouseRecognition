@@ -10,14 +10,24 @@ public class Main {
         SequenceStore sequenceStore = new SequenceStore("automation.db");
         Runtime.getRuntime().addShutdownHook(new Thread(() -> sequenceStore.close()));
 
-        // User interface
-        NotifPopup notifPopup = new NotifPopup();
-
         // Input capture
         InputTracker inputTracker = new InputTracker();
 
+        // User interface
+        NotifPopup notifPopup = new NotifPopup(inputTracker);
+
+        // Settings Page
+        SettingsPage settingsPage = new SettingsPage(notifPopup, inputTracker);
+        for (String arg : args) {
+            if (arg.equals("--settings")) {
+                settingsPage.show();
+            }
+        }
+        // Tray Icon (for settings and killing the program)
+        new TrayMenu(settingsPage, inputTracker).install();
+
         // Business logic
-        PatternDetector patternDetector = new PatternDetector(sequenceStore, inputTracker);
+        PatternDetector patternDetector = new PatternDetector(sequenceStore);
         ReplayEngine replayEngine = new ReplayEngine();
         SuggestionEngine suggestionEngine = new SuggestionEngine(sequenceStore);
 
