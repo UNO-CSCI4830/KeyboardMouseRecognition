@@ -23,8 +23,6 @@ CREATE TABLE IF NOT EXISTS SequenceStats (
     ApprovalCount INTEGER NOT NULL DEFAULT 0,
     DismissalCount INTEGER NOT NULL DEFAULT 0,
     ReplaySpeed REAL NOT NULL DEFAULT 1.5 CHECK (ReplaySpeed > 0),
-    LastSuggested DATETIME,
-    LastApproved DATETIME,
     FOREIGN KEY (SequenceID) REFERENCES Sequence(SequenceID)
     ON DELETE CASCADE
 );
