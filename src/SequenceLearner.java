@@ -29,7 +29,7 @@ public class SequenceLearner {
         return false;
     }
 
-    // saves the actions as a new sequence if it's long enough and not already saved
+    // Update this. 
     public boolean learn(List<Action> actions) {
         Sequence sequence = new Sequence(actions);
 
