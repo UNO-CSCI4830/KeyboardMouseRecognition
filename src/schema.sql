@@ -1,4 +1,4 @@
--- When making changes, make sure to check if the cache will need updating too.
+-- When making changes, make sure to check if the cache will need updating too. Also delete automation.db. 
 CREATE TABLE IF NOT EXISTS Sequence (
     SequenceID INTEGER PRIMARY KEY AUTOINCREMENT
 );
@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS SequenceStats (
     ApprovalCount INTEGER NOT NULL DEFAULT 0,
     DismissalCount INTEGER NOT NULL DEFAULT 0,
     ReplaySpeed REAL NOT NULL DEFAULT 1.5 CHECK (ReplaySpeed > 0),
+    OccurrenceCount INTEGER NOT NULL DEFAULT 1,
     FOREIGN KEY (SequenceID) REFERENCES Sequence(SequenceID)
     ON DELETE CASCADE
 );

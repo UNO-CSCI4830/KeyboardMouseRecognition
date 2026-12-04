@@ -5,19 +5,23 @@ public class SequenceStats {
     private final int approvalCount;
     private final int dismissalCount;
     private final double replaySpeed;
+    private final int occurrenceCount;
+    
 
     public SequenceStats(
             int sequenceId,
             int detectionCount,
             int approvalCount,
             int dismissalCount,
-            double replaySpeed) {
+            double replaySpeed,
+            int occurrenceCount) {
 
         this.sequenceId = sequenceId;
         this.detectionCount = detectionCount;
         this.approvalCount = approvalCount;
         this.dismissalCount = dismissalCount;
         this.replaySpeed = replaySpeed;
+        this.occurrenceCount = occurrenceCount; 
     }
 
     public int getSequenceId() {
@@ -38,5 +42,9 @@ public class SequenceStats {
 
     public double getReplaySpeed() {
         return replaySpeed;
+    }
+
+    public int getOccurrenceCount() {
+        return occurrenceCount;
     }
 }

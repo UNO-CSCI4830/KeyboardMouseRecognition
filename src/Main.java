@@ -1,7 +1,6 @@
 public class Main {
 
     public static void main(String[] args) {
-
         // Initialize Swing UI components to not look terrible
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
@@ -24,7 +23,7 @@ public class Main {
         // Application coordinator
         Controller controller = new Controller(
                 patternDetector, replayEngine, notifPopup, inputTracker,
-                suggestionEngine, sequenceStore);
+                suggestionEngine, sequenceStore, sequenceLearner);
 
         inputTracker.setListener(controller::handleAction);
         System.out.println("Automation Assistant Started");

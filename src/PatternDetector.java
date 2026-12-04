@@ -36,7 +36,7 @@ public class PatternDetector {
             return new ArrayList<>();
         }
 
-        List<Sequence> savedSequences = sequenceStore.getSequences();
+        List<Sequence> savedSequences = sequenceStore.getActiveSequences();
         int firstMatchingStart = buffer.size();
 
         for (int start = 0; start < buffer.size(); start++) {
