@@ -266,6 +266,16 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
         return Collections.unmodifiableList(recorded);
     }
 
+    // the newest actions in the input stream (oldest first), for SequenceLearner
+    // returns a copy so new input doesn't change the list while it's being used
+    public List<Action> getRecentActions(int count) {
+        if (count < 0) {
+            throw new IllegalArgumentException("Count cannot be negative");
+        }
+        int start = Math.max(0, recorded.size() - count);
+        return new ArrayList<>(recorded.subList(start, recorded.size()));
+    }
+
     public Sequence makeSequence() {
         Sequence seq = new Sequence(recorded);
         recorded = new ArrayList<>();

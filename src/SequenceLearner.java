@@ -1,10 +1,13 @@
 import java.util.List;
 
-// Decides which action lists are worth saving as sequences
+// Finds repeated action sequences in the input stream
 public class SequenceLearner {
 
     // 36 actions to save a sequence (PatternDetector matches on 12)
     private static final int MIN_SEQUENCE_LENGTH = 36;
+
+    // longest sequence we look for, also how many recent actions Controller passes in
+    public static final int MAX_SEQUENCE_LENGTH = 48;
 
     private final SequenceStore sequenceStore;
 
@@ -21,23 +24,45 @@ public class SequenceLearner {
 
     // same actions in the same order (Action.equals ignores timing)
     public boolean isDuplicate(Sequence sequence) {
-        for (Sequence saved : sequenceStore.getSequences()) {
-            if (saved.getActions().equals(sequence.getActions())) {
-                return true;
-            }
-        }
-        return false;
+        return findSaved(sequence) != null;
     }
 
-    // Update this. 
-    public boolean learn(List<Action> actions) {
-        Sequence sequence = new Sequence(actions);
+    // the saved sequence with the same actions, or null if there isn't one
+    public Sequence findSaved(Sequence sequence) {
+        for (Sequence saved : sequenceStore.getSequences()) {
+            if (saved.size() == sequence.size()
+                    && saved.getActions().equals(sequence.getActions())) {
+                return saved;
+            }
+        }
+        return null;
+    }
 
-        if (!isLongEnough(sequence) || isDuplicate(sequence)) {
-            return false;
+    // called on every input with the most recent actions (oldest first, newest last)
+    // checks every sequence that ends on the newest action, from MIN to MAX long
+    // older end points were already checked on earlier inputs, so every start and end
+    // gets checked exactly once and occurrences don't get counted twice
+    // returns true if at least one new sequence was saved
+    public boolean learn(List<Action> recentActions) {
+        if (recentActions == null) {
+            throw new IllegalArgumentException("Actions cannot be null");
         }
 
-        sequenceStore.saveSequence(sequence);
-        return true;
+        int end = recentActions.size();
+        int longest = Math.min(MAX_SEQUENCE_LENGTH, end);
+        boolean savedNew = false;
+
+        for (int length = MIN_SEQUENCE_LENGTH; length <= longest; length++) {
+            Sequence sequence = new Sequence(recentActions.subList(end - length, end));
+            Sequence saved = findSaved(sequence);
+
+            if (saved == null) {
+                sequenceStore.saveSequence(sequence);
+                savedNew = true;
+            } else {
+                sequenceStore.incrementOccurrences(saved.getId());
+            }
+        }
+        return savedNew;
     }
 }
