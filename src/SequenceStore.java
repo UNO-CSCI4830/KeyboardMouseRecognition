@@ -375,6 +375,10 @@ public class SequenceStore {
 
             SequenceStats stats = getSequenceStats(id);
 
+            if (stats == null) {
+                throw new RuntimeException("Attempted to increment occurrences for nonexistent sequence " + id);
+            }
+
             if (stats.getOccurrenceCount() == ACTIVE_THRESHOLD) {
 
                 Sequence sequence = sequences.stream()
@@ -399,12 +403,15 @@ public class SequenceStore {
         if (candidateCount <= MAX_CANDIDATE_SEQUENCES) {
             return;
         }
+        
+        // This is a linear search that ends when the first non-active sequence is found. 
+        // This is optimized enough unless the program is used long-term 
+        // In which case a large number of active sequences could cause longer searches.
+        // If that becomes a problem it may be worthwhile to have a way to prune active sequences.
 
         for (Sequence sequence : sequences) {
 
-            SequenceStats stats = getSequenceStats(sequence.getId());
-
-            if (stats.getOccurrenceCount() < ACTIVE_THRESHOLD) {
+            if (!activeSequences.contains(sequence)) {
 
                 deleteSequence(sequence.getId());
                 return;
