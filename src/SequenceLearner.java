@@ -8,7 +8,7 @@ public class SequenceLearner {
 
     // longest sequence we look for, also how many recent actions Controller passes in
     // needs to stay <= InputTracker.MAX_RECORDED
-    public static final int MAX_SEQUENCE_LENGTH = 120;
+    public static final int MAX_SEQUENCE_LENGTH = 80;
 
     private final SequenceStore sequenceStore;
 
