@@ -1,4 +1,10 @@
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -7,6 +13,13 @@ public class SequenceStore {
 
     private final Connection connection;
     private final List<Sequence> sequences = new ArrayList<>();
+    private final List<Sequence> activeSequences = new ArrayList<>();
+    // ACTIVE_THRESHOLD determines how many times a sequence must be repeated before it can be considered for matching. 
+    // ACTIVE_THRESHOLD would work as a settings value. 
+    private static final int ACTIVE_THRESHOLD = 2;
+    // MAX_CANDIDATE_SEQUENCES determines how many random sequences can be recorded before sequences need to be removed. 
+    // MAX_CANDIDATE_SEQUENCES would work as a settings value (so users can trade off between storage and performance). 
+    private static final int MAX_CANDIDATE_SEQUENCES = 10000;
 
     public SequenceStore(String databaseFile) {
 
@@ -49,11 +62,13 @@ public class SequenceStore {
     private void loadSequencesFromDatabase() {
 
         sequences.clear();
+        activeSequences.clear(); 
 
         String sql =
                 """
                 SELECT SequenceID
                 FROM Sequence
+                ORDER BY SequenceID
                 """;
 
         try (PreparedStatement stmt = connection.prepareStatement(sql);
@@ -62,7 +77,13 @@ public class SequenceStore {
             while (rs.next()) {
 
                 int sequenceId = rs.getInt("SequenceID");
-                sequences.add(getSequence(sequenceId));
+                Sequence sequence = getSequence(sequenceId);
+                sequences.add(sequence);
+
+                SequenceStats stats = getSequenceStats(sequenceId);
+                if (stats.getOccurrenceCount() >= ACTIVE_THRESHOLD) {
+                    activeSequences.add(sequence);
+                }
             }
 
         } catch (SQLException e) {
@@ -115,8 +136,7 @@ public class SequenceStore {
                     VALUES (?)
                     """;
 
-                try (PreparedStatement statsStmt =
-                        connection.prepareStatement(statsSql)) {
+                try (PreparedStatement statsStmt = connection.prepareStatement(statsSql)) {
 
                     statsStmt.setInt(1, sequenceId);
                     statsStmt.executeUpdate();
@@ -145,6 +165,7 @@ public class SequenceStore {
             }
             connection.commit();
             sequences.add(sequence); 
+            pruneSequences();
 
         } catch (SQLException e) {
 
@@ -202,6 +223,10 @@ public class SequenceStore {
         return Collections.unmodifiableList(sequences);
     }
 
+    public List<Sequence> getActiveSequences() {
+        return Collections.unmodifiableList(activeSequences);
+    }
+
     public void deleteSequence(int id) {
 
         String sql =
@@ -215,6 +240,7 @@ public class SequenceStore {
             stmt.setInt(1, id);
             stmt.executeUpdate();
             sequences.removeIf(s -> s.getId() == id);
+            activeSequences.removeIf(s -> s.getId() == id);
 
         } catch (SQLException e) {
             throw new RuntimeException("Failed to delete sequence.", e);
@@ -245,7 +271,8 @@ public class SequenceStore {
                     rs.getInt("DetectionCount"),
                     rs.getInt("ApprovalCount"),
                     rs.getInt("DismissalCount"),
-                    rs.getDouble("ReplaySpeed")
+                    rs.getDouble("ReplaySpeed"),
+                    rs.getInt("OccurrenceCount")
                 );
             }
 
@@ -329,6 +356,66 @@ public class SequenceStore {
 
         } catch (SQLException e) {
             throw new RuntimeException("Failed to update replay speed.",e);
+        }
+    }
+
+    public void incrementOccurrences(int id) {
+
+        String sql =
+            """
+            UPDATE SequenceStats
+            SET OccurrenceCount = OccurrenceCount + 1
+            WHERE SequenceID = ?
+            """;
+
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+
+            stmt.setInt(1, id);
+            stmt.executeUpdate();
+
+            SequenceStats stats = getSequenceStats(id);
+
+            if (stats == null) {
+                throw new RuntimeException("Attempted to increment occurrences for nonexistent sequence " + id);
+            }
+
+            if (stats.getOccurrenceCount() == ACTIVE_THRESHOLD) {
+
+                Sequence sequence = sequences.stream()
+                        .filter(s -> s.getId() == id)
+                        .findFirst()
+                        .orElse(null);
+
+                if (sequence != null && !activeSequences.contains(sequence)) {
+                    activeSequences.add(sequence);
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to record occurrence.", e);
+        }
+    }
+
+    private void pruneSequences() {
+
+        int candidateCount = sequences.size() - activeSequences.size();
+
+        if (candidateCount <= MAX_CANDIDATE_SEQUENCES) {
+            return;
+        }
+        
+        // This is a linear search that ends when the first non-active sequence is found. 
+        // This is optimized enough unless the program is used long-term 
+        // In which case a large number of active sequences could cause longer searches.
+        // If that becomes a problem it may be worthwhile to have a way to prune active sequences.
+
+        for (Sequence sequence : sequences) {
+
+            if (!activeSequences.contains(sequence)) {
+
+                deleteSequence(sequence.getId());
+                return;
+            }
         }
     }
 

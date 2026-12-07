@@ -8,16 +8,18 @@ public class Controller {
     private NotifPopup notifPopup;
     private SuggestionEngine suggestionEngine;
     private final SequenceStore sequenceStore;
+    private SequenceLearner sequenceLearner; 
 
     public Controller(PatternDetector patternDetector, ReplayEngine replayEngine,
                       NotifPopup notifPopup, InputTracker inputTracker,
-                      SuggestionEngine suggestionEngine, SequenceStore sequenceStore) {
+                      SuggestionEngine suggestionEngine, SequenceStore sequenceStore, SequenceLearner sequenceLearner) {
         this.patternDetector = patternDetector;
         this.replayEngine = replayEngine;
         this.notifPopup = notifPopup;
         this.inputTracker = inputTracker;
         this.suggestionEngine = suggestionEngine;
         this.sequenceStore = sequenceStore;
+        this.sequenceLearner = sequenceLearner; 
     }
 
     // This should be called by InputTracker and pass the Action Object created from user input.
@@ -25,6 +27,7 @@ public class Controller {
 
         List<Sequence> matches = patternDetector.processActionMatches(action);
         Sequence match = suggestionEngine.chooseBestMatch(matches);
+        sequenceLearner.learn(inputTracker.getRecentActions(SequenceLearner.MAX_SEQUENCE_LENGTH));
 
         if (match == null) {
             return;
