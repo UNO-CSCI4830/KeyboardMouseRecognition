@@ -50,6 +50,7 @@ public class NotifPopup {
     // Approval notification
     // Return T/F based on user choice
     public boolean show(Sequence match) {
+        inputTracker.setPaused(true);
         //initialize logging variables
         final long start = System.currentTimeMillis();
         final boolean[] timedOut = { false }; //if we hit timeoutMs
@@ -60,7 +61,7 @@ public class NotifPopup {
         // One action per line; scrolls if sequence is longer than 10 actions.
         StringBuilder lines = new StringBuilder();
         for (Action action : match.getActions()) {
-            lines.append(action).append('\n');
+            lines.append(action.toStringPretty()).append('\n');
         }
         JTextArea actionList = new JTextArea(lines.toString(), Math.min(match.size(), 10), 30);
         actionList.setEditable(false);
@@ -71,7 +72,6 @@ public class NotifPopup {
         };
         JOptionPane pane = new JOptionPane(
                 message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, choices, choices[0]);
-        inputTracker.setPaused(true);
         log(start, "input tracking paused");
         try {
             SwingUtilities.invokeAndWait(() -> {
