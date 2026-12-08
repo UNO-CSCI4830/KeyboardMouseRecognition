@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.util.List;
 
 // Finds repeated action sequences in the input stream
@@ -51,19 +52,21 @@ public class SequenceLearner {
 
         int end = recentActions.size();
         int longest = Math.min(MAX_SEQUENCE_LENGTH, end);
-        boolean savedNew = false;
+        List<Sequence> newSequences = new ArrayList<>();
 
         for (int length = MIN_SEQUENCE_LENGTH; length <= longest; length++) {
             Sequence sequence = new Sequence(recentActions.subList(end - length, end));
             Sequence saved = findSaved(sequence);
 
             if (saved == null) {
-                sequenceStore.saveSequence(sequence);
-                savedNew = true;
+                newSequences.add(sequence);
             } else {
                 sequenceStore.incrementOccurrences(saved.getId());
             }
         }
-        return savedNew;
+
+        // saved all at once so it's one database transaction per input
+        sequenceStore.saveSequences(newSequences);
+        return !newSequences.isEmpty();
     }
 }

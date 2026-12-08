@@ -7,7 +7,9 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class SequenceStore {
 
@@ -27,6 +29,9 @@ public class SequenceStore {
             connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile);
             try (Statement stmt = connection.createStatement()) {
                 stmt.execute("PRAGMA foreign_keys = ON");
+                // WAL + NORMAL makes each commit much faster (doesn't wait on a full disk flush every time)
+                stmt.execute("PRAGMA journal_mode = WAL");
+                stmt.execute("PRAGMA synchronous = NORMAL");
             }
             initializeSchema();
             loadSequencesFromDatabase(); 
@@ -92,6 +97,15 @@ public class SequenceStore {
     }
 
     public void saveSequence(Sequence sequence) {
+        saveSequences(List.of(sequence));
+    }
+
+    // saves all the sequences in one transaction (much faster than one commit per sequence)
+    public void saveSequences(List<Sequence> newSequences) {
+
+        if (newSequences.isEmpty()) {
+            return;
+        }
 
         String sequenceSql = "INSERT INTO Sequence DEFAULT VALUES";
         String actionSql =
@@ -109,63 +123,63 @@ public class SequenceStore {
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """;
 
+        String statsSql =
+            """
+            INSERT INTO SequenceStats
+            (
+                SequenceID
+            )
+            VALUES (?)
+            """;
+
         try (
             PreparedStatement sequenceStmt = connection.prepareStatement(sequenceSql, Statement.RETURN_GENERATED_KEYS);
-            PreparedStatement actionStmt = connection.prepareStatement(actionSql)
+            PreparedStatement actionStmt = connection.prepareStatement(actionSql);
+            PreparedStatement statsStmt = connection.prepareStatement(statsSql)
         ) {
 
             connection.setAutoCommit(false);
 
-            sequenceStmt.executeUpdate();
+            for (Sequence sequence : newSequences) {
 
-            try (ResultSet generatedKeys = sequenceStmt.getGeneratedKeys()) {
+                sequenceStmt.executeUpdate();
 
-                if (!generatedKeys.next()) {
-                    throw new SQLException("Failed to create sequence.");
-                }
+                try (ResultSet generatedKeys = sequenceStmt.getGeneratedKeys()) {
 
-                int sequenceId = generatedKeys.getInt(1);
-                sequence.setId(sequenceId);
+                    if (!generatedKeys.next()) {
+                        throw new SQLException("Failed to create sequence.");
+                    }
 
-                String statsSql =
-                    """
-                    INSERT INTO SequenceStats
-                    (
-                        SequenceID
-                    )
-                    VALUES (?)
-                    """;
-
-                try (PreparedStatement statsStmt = connection.prepareStatement(statsSql)) {
+                    int sequenceId = generatedKeys.getInt(1);
+                    sequence.setId(sequenceId);
 
                     statsStmt.setInt(1, sequenceId);
                     statsStmt.executeUpdate();
-                }
 
-                List<Action> actions = sequence.getActions();
-                for (int i = 0; i < actions.size(); i++) {
+                    List<Action> actions = sequence.getActions();
+                    for (int i = 0; i < actions.size(); i++) {
 
-                    Action action = actions.get(i);
-                    actionStmt.setInt(1, sequenceId);
-                    actionStmt.setInt(2, i);
-                    actionStmt.setString(3, action.getType().name());
-                    actionStmt.setString(4, action.getValue());
+                        Action action = actions.get(i);
+                        actionStmt.setInt(1, sequenceId);
+                        actionStmt.setInt(2, i);
+                        actionStmt.setString(3, action.getType().name());
+                        actionStmt.setString(4, action.getValue());
 
-                    if (action.hasKeyCode()) {
-                        actionStmt.setInt(5, action.getKeyCode());
-                    } else {
-                        actionStmt.setNull(5, Types.INTEGER);
+                        if (action.hasKeyCode()) {
+                            actionStmt.setInt(5, action.getKeyCode());
+                        } else {
+                            actionStmt.setNull(5, Types.INTEGER);
+                        }
+
+                        actionStmt.setInt(6, action.getDelayMs());
+                        actionStmt.setString(7, action.getWindowInfo());
+                        actionStmt.addBatch();
                     }
-
-                    actionStmt.setInt(6, action.getDelayMs());
-                    actionStmt.setString(7, action.getWindowInfo());
-                    actionStmt.addBatch();
+                    actionStmt.executeBatch();
                 }
-                actionStmt.executeBatch();
             }
             connection.commit();
-            sequences.add(sequence); 
-            pruneSequences();
+            sequences.addAll(newSequences);
 
         } catch (SQLException e) {
 
@@ -181,6 +195,7 @@ public class SequenceStore {
             } catch (SQLException ignored) {
             }
         }
+        pruneSequences();
     }
 
     public Sequence getSequence(int id) {
@@ -398,23 +413,58 @@ public class SequenceStore {
 
     private void pruneSequences() {
 
-        int candidateCount = sequences.size() - activeSequences.size();
+        int extra = (sequences.size() - activeSequences.size()) - MAX_CANDIDATE_SEQUENCES;
 
-        if (candidateCount <= MAX_CANDIDATE_SEQUENCES) {
+        if (extra <= 0) {
             return;
         }
-        
-        // This is a linear search that ends when the first non-active sequence is found. 
-        // This is optimized enough unless the program is used long-term 
-        // In which case a large number of active sequences could cause longer searches.
-        // If that becomes a problem it may be worthwhile to have a way to prune active sequences.
 
+        // Removes the oldest non-active sequences, all in one transaction.
+        // sequences is in save order, so the first non-active ones are the oldest.
+        Set<Integer> activeIds = new HashSet<>();
+        for (Sequence sequence : activeSequences) {
+            activeIds.add(sequence.getId());
+        }
+
+        Set<Integer> toDelete = new HashSet<>();
         for (Sequence sequence : sequences) {
+            if (toDelete.size() == extra) {
+                break;
+            }
+            if (!activeIds.contains(sequence.getId())) {
+                toDelete.add(sequence.getId());
+            }
+        }
 
-            if (!activeSequences.contains(sequence)) {
+        String sql =
+                """
+                DELETE FROM Sequence
+                WHERE SequenceID = ?
+                """;
 
-                deleteSequence(sequence.getId());
-                return;
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+
+            connection.setAutoCommit(false);
+
+            for (int id : toDelete) {
+                stmt.setInt(1, id);
+                stmt.addBatch();
+            }
+            stmt.executeBatch();
+            connection.commit();
+            sequences.removeIf(s -> toDelete.contains(s.getId()));
+
+        } catch (SQLException e) {
+
+            try {
+                connection.rollback();
+            } catch (SQLException ignored) {
+            }
+            throw new RuntimeException("Failed to prune sequences.", e);
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException ignored) {
             }
         }
     }
