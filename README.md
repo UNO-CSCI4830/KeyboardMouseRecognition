@@ -25,12 +25,16 @@ Unlike macro recorders, you don't have to set anything up. The app learns workfl
 
 `Controller` connects these steps, and `Main` starts the app.
 
+## Settings and tray icon
+
+<!-- Madeline: describe the settings page, tray menu and --settings option here -->
+
 ## Tech stack
 
 | Area | Technology |
 |---|---|
 | Language | Java 17 |
-| UI | JavaFX 21 |
+| UI | JavaFX 21 (settings page), Swing/AWT (popups, tray icon) |
 | Input capture | JNativeHook 2.2.2, JNA 5.15 (active window) |
 | Replay | Java `Robot` |
 | Storage | SQLite (sqlite-jdbc 3.47) |
@@ -50,18 +54,21 @@ mvn package
 java -jar target/keyboard-mouse-recognition-0.1.jar
 ```
 
+Or run it straight from the source with the included scripts, which use `mvn clean compile exec:java`: `test.bat` on Windows, `test.sh` on Linux/macOS.
+
 To run the unit tests:
 
 ```bash
 mvn test
 ```
 
-**Note:** if you pull a version with database changes, delete `automation.db` in the project folder before running. It's recreated on startup.
+**Note:** if you pull a version with database changes, delete `automation.db` in the project folder before running. It's recreated on startup, and it's excluded from git.
 
 ## Project structure
 
 ```
 pom.xml            Maven build and dependencies
+test.bat, test.sh  Scripts to compile and run the app with Maven
 src/               Application source code
   Main.java              Starts the app and wires the components together
   Controller.java        Runs the record → learn → detect → suggest → replay flow
@@ -75,8 +82,12 @@ src/               Application source code
   PatternDetector.java   Matches current input against active sequences
   SuggestionEngine.java  Picks the best sequence to suggest
   NotifPopup.java        Approve/dismiss popup
+  SettingsPage.java      Settings window
+  TrayMenu.java          System tray icon and menu
+  PasswordPopup.java     Password prompt dialog
   ReplayEngine.java      Replays the remaining actions
   schema.sql             Database tables
+  main/resources/        Tray icon image
 test/              JUnit tests
 ```
 
