@@ -4,7 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-class SequenceTest {
+class SequenceTotalDelayTest {
 
     // fake key press with a set delay in ms
     private Action actionWithDelay(int delayMs) {
