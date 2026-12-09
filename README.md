@@ -54,7 +54,7 @@ mvn package
 java -jar target/keyboard-mouse-recognition-0.1.jar
 ```
 
-Or run it straight from the source with the included scripts, which use `mvn clean compile exec:java`: `test.bat` on Windows, `test.sh` on Linux/macOS.
+Or run it straight from the source with the included scripts, which use `mvn clean compile exec:java`: `test.ps1` (PowerShell) on Windows, `test.sh` on Linux/macOS.
 
 To run the unit tests:
 
@@ -68,7 +68,7 @@ mvn test
 
 ```
 pom.xml            Maven build and dependencies
-test.bat, test.sh  Scripts to compile and run the app with Maven
+test.ps1, test.sh  Scripts to compile and run the app with Maven
 src/               Application source code
   Main.java              Starts the app and wires the components together
   Controller.java        Runs the record → learn → detect → suggest → replay flow
