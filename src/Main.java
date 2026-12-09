@@ -14,8 +14,14 @@ public class Main {
         // User interface
         NotifPopup notifPopup = new NotifPopup(inputTracker);
 
+        // Business logic
+        SequenceLearner sequenceLearner = new SequenceLearner(sequenceStore); 
+        PatternDetector patternDetector = new PatternDetector(sequenceStore, inputTracker);
+        ReplayEngine replayEngine = new ReplayEngine();
+        SuggestionEngine suggestionEngine = new SuggestionEngine(sequenceStore);
+
         // Settings Page
-        SettingsPage settingsPage = new SettingsPage(notifPopup, inputTracker);
+        SettingsPage settingsPage = new SettingsPage(notifPopup, inputTracker, sequenceLearner, patternDetector);
         for (String arg : args) {
             if (arg.equals("--settings")) {
                 settingsPage.show();
@@ -24,11 +30,6 @@ public class Main {
         // Tray Icon (for settings and killing the program)
         new TrayMenu(settingsPage, inputTracker).install();
 
-        // Business logic
-        SequenceLearner sequenceLearner = new SequenceLearner(sequenceStore); 
-        PatternDetector patternDetector = new PatternDetector(sequenceStore, inputTracker);
-        ReplayEngine replayEngine = new ReplayEngine();
-        SuggestionEngine suggestionEngine = new SuggestionEngine(sequenceStore);
 
         // Application coordinator
         Controller controller = new Controller(

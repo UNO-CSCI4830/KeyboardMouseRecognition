@@ -5,4 +5,4 @@ target/
 # Ignore maven-shade build artifacts
 dependency-reduced-pom.xml
 # Ignore automation.db file
-automation.db
+automation.db*

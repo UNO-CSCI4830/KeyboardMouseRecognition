@@ -50,7 +50,6 @@ public class NotifPopup {
     // Approval notification
     // Return T/F based on user choice
     public boolean show(Sequence match) {
-        inputTracker.setPaused(true);
         //initialize logging variables
         final long start = System.currentTimeMillis();
         final boolean[] timedOut = { false }; //if we hit timeoutMs
@@ -72,7 +71,6 @@ public class NotifPopup {
         };
         JOptionPane pane = new JOptionPane(
                 message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, choices, choices[0]);
-        log(start, "input tracking paused");
         try {
             SwingUtilities.invokeAndWait(() -> {
                 log(start, "on Swing thread, creating dialog");
@@ -97,9 +95,6 @@ public class NotifPopup {
         } catch (Exception e) {
             log(start, "error showing popup: " + e);
             e.printStackTrace();
-        } finally {
-            inputTracker.setPaused(false);
-            log(start, "input tracking resumed");
         }
         //return code with logging
         Object value = pane.getValue();

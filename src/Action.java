@@ -120,7 +120,7 @@ public class Action {
 					+ " Click @ " + p[1];
 		}
 	}
-    return toString(); // clicks etc. unchanged
+    return toString(); // catchall for anything that ISN'T changed to look nice
 }
 
 }
