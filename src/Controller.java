@@ -1,4 +1,5 @@
 import java.util.List;
+
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
@@ -59,8 +60,7 @@ public class Controller {
                     String expectedWindow = remainingActions.get(0).getWindowInfo();
                     String currentWindow = InputTracker.getActiveWindowTitle();
 
-                    if (expectedWindow == null || expectedWindow.isBlank()
-                            || !expectedWindow.equals(currentWindow)) {
+                    if (expectedWindow.isBlank() || !expectedWindow.equals(currentWindow)) {
                         patternDetector.clearBuffer();
                         SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
                                 null,
