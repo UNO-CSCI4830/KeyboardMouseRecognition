@@ -51,13 +51,32 @@ public class ActionEqualsTest {
         assertNotEquals(c, v);
     }
 
-    // one pixel off is a different click
+    // a few pixels off is still the same click
     @Test
-    public void clicksAtDifferentPositionsAreNotEqual() {
+    public void clicksCloseTogetherAreEqual() {
         Action here = new Action(ActionType.MOUSE_CLICK, "LEFT@500,300");
-        Action there = new Action(ActionType.MOUSE_CLICK, "LEFT@501,300");
+        Action near = new Action(ActionType.MOUSE_CLICK, "LEFT@508,294");
+
+        assertEquals(here, near);
+        assertEquals(here.hashCode(), near.hashCode());
+    }
+
+    // farther than the tolerance is a different click
+    @Test
+    public void clicksFarApartAreNotEqual() {
+        Action here = new Action(ActionType.MOUSE_CLICK, "LEFT@500,300");
+        Action there = new Action(ActionType.MOUSE_CLICK, "LEFT@511,300");
 
         assertNotEquals(here, there);
+    }
+
+    // same spot but a different button is a different click
+    @Test
+    public void clicksWithDifferentButtonsAreNotEqual() {
+        Action left = new Action(ActionType.MOUSE_CLICK, "LEFT@500,300");
+        Action right = new Action(ActionType.MOUSE_CLICK, "RIGHT@500,300");
+
+        assertNotEquals(left, right);
     }
 
     @Test
