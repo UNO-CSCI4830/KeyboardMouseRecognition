@@ -27,7 +27,7 @@ public class Controller {
 
         List<Sequence> matches = patternDetector.processActionMatches(action);
         Sequence match = suggestionEngine.chooseBestMatch(matches);
-        sequenceLearner.learn(inputTracker.getRecentActions(SequenceLearner.MAX_SEQUENCE_LENGTH));
+        sequenceLearner.learn(inputTracker.getRecentActions(sequenceLearner.getMaxSequenceLength()));
 
         if (match == null) {
             return;

@@ -4,12 +4,22 @@ import java.util.List;
 import java.util.Map;
 
 public class PatternDetector {
-    private static final int MIN_MATCH_LENGTH = 12;
+    private static volatile int MIN_MATCH_LENGTH = 12;
 
     private final SequenceStore sequenceStore;
     private final InputTracker inputTracker;
     private final List<Action> buffer = new ArrayList<>();
     private final Map<Sequence, Integer> matchLengths = new LinkedHashMap<>();
+
+    public int getMinMatchLength() {
+        return MIN_MATCH_LENGTH;
+    }
+    public void setMinMatchLength(int l) {
+        if (l <= 0) {
+            throw new IllegalArgumentException("Min match length must be positive: " + l);
+        }
+        MIN_MATCH_LENGTH = l;
+    }
 
     public PatternDetector(SequenceStore sequenceStore, InputTracker inputTracker) {
         if (sequenceStore == null) {

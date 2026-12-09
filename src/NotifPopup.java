@@ -10,13 +10,25 @@ import javax.swing.JTextArea;
 import javax.swing.JScrollPane;
 public class NotifPopup {
 
-    // Ignoring after 10(default) seconds == cancel.
-    public static final int DEFAULT_TIMEOUT_MS = 10_000;
+    // Ignoring after 15(default) seconds == cancel.
+    public static final int DEFAULT_TIMEOUT_MS = 15_000;
     private static final int MARGIN = 16; //play with this value to adjust screen safe are
-    private volatile int timeoutMs  = DEFAULT_TIMEOUT_MS;; // changeable timeout setting
+    private volatile int timeoutMs  = DEFAULT_TIMEOUT_MS; // changeable timeout setting
 
-    public NotifPopup() {
+    public int getTimeoutMs() {
+        return timeoutMs;
+    }
+    public void setTimeoutMs(int timeout) {
+        if (timeout <= 0) {
+            throw new IllegalArgumentException("Timeout must be positive");
+        }
+        this.timeoutMs = timeout;
+    }
+    private final InputTracker inputTracker;
+
+    public NotifPopup(InputTracker inputTracker) {
         String LAF;
+        this.inputTracker = inputTracker;
         if (System.getProperty("os.name", "").toLowerCase().contains("linux")) {
             // GTK set explicitly on Linux [i love you archwiki]
             LAF = "com.sun.java.swing.plaf.gtk.GTKLookAndFeel";
@@ -48,7 +60,7 @@ public class NotifPopup {
         // One action per line; scrolls if sequence is longer than 10 actions.
         StringBuilder lines = new StringBuilder();
         for (Action action : match.getActions()) {
-            lines.append(action).append('\n');
+            lines.append(action.toStringPretty()).append('\n');
         }
         JTextArea actionList = new JTextArea(lines.toString(), Math.min(match.size(), 10), 30);
         actionList.setEditable(false);
@@ -59,7 +71,6 @@ public class NotifPopup {
         };
         JOptionPane pane = new JOptionPane(
                 message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, choices, choices[0]);
-
         try {
             SwingUtilities.invokeAndWait(() -> {
                 log(start, "on Swing thread, creating dialog");

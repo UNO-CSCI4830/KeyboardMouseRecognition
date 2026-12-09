@@ -5,13 +5,33 @@ import java.util.List;
 public class SequenceLearner {
 
     // 36 actions to save a sequence (PatternDetector matches on 12)
-    private static final int MIN_SEQUENCE_LENGTH = 36;
+    private static volatile int MIN_SEQUENCE_LENGTH = 36;
 
     // longest sequence we look for, also how many recent actions Controller passes in
     // needs to stay <= InputTracker.MAX_RECORDED
-    public static final int MAX_SEQUENCE_LENGTH = 80;
+    public static volatile int MAX_SEQUENCE_LENGTH = 80;
 
     private final SequenceStore sequenceStore;
+    public int getMinSequenceLength() {
+        return MIN_SEQUENCE_LENGTH;
+    }
+
+    public void setMinSequenceLength(int l) {
+        if (l <= 0) {
+            throw new IllegalArgumentException("Min must be positive: " + l);
+        }
+        MIN_SEQUENCE_LENGTH = l;
+    }
+    public int getMaxSequenceLength() {
+        return MAX_SEQUENCE_LENGTH;
+    }
+    public void setMaxSequenceLength(int l) {
+        if (l <= 0 || l > InputTracker.MAX_RECORDED) {
+            throw new IllegalArgumentException(
+                    "Max must be between 1 and " + InputTracker.MAX_RECORDED + ": " + l);
+        }
+        MAX_SEQUENCE_LENGTH = l;
+    }
 
     public SequenceLearner(SequenceStore sequenceStore) {
         if (sequenceStore == null) {
