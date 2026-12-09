@@ -1,4 +1,6 @@
 import java.util.List;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 
 public class Controller {
 
@@ -8,7 +10,7 @@ public class Controller {
     private NotifPopup notifPopup;
     private SuggestionEngine suggestionEngine;
     private final SequenceStore sequenceStore;
-    private SequenceLearner sequenceLearner; 
+    private SequenceLearner sequenceLearner;
 
     public Controller(PatternDetector patternDetector, ReplayEngine replayEngine,
                       NotifPopup notifPopup, InputTracker inputTracker,
@@ -19,7 +21,7 @@ public class Controller {
         this.inputTracker = inputTracker;
         this.suggestionEngine = suggestionEngine;
         this.sequenceStore = sequenceStore;
-        this.sequenceLearner = sequenceLearner; 
+        this.sequenceLearner = sequenceLearner;
     }
 
     // This should be called by InputTracker and pass the Action Object created from user input.
@@ -40,10 +42,10 @@ public class Controller {
         try {
             boolean approved = notifPopup.show(match);
 
-            /** If true, ReplayEngine will replay the remaining actions in the matched sequence.
+            /** If approved and the expected window is active, ReplayEngine will replay the remaining actions in the matched sequence.
              * .getMatchLength() or an equivalent method in PatternDetector will get the length of the prefix of the sequence.
              * Which is then used to determine what section of the sequence is the remainder and should be executed.
-             * See Method on Line 69 of Sequence.
+             * See getRemainingActions() in Sequence.java.
              * This means PatternDetector should have a buffer (current list) of actions,
              * The buffer should also be cleared on approval (but not on dismissal)
              * inputTracker.setPaused(true) makes it so user inputs are not recorded during replay.
@@ -51,7 +53,25 @@ public class Controller {
              */
             if (approved) {
                 sequenceStore.recordApproval(match.getId());
-                replayEngine.replay(match.getRemainingActions(matchedLength));
+
+                List<Action> remainingActions = match.getRemainingActions(matchedLength);
+                if (!remainingActions.isEmpty()) {
+                    String expectedWindow = remainingActions.get(0).getWindowInfo();
+                    String currentWindow = InputTracker.getActiveWindowTitle();
+
+                    if (expectedWindow == null || expectedWindow.isBlank()
+                            || !expectedWindow.equals(currentWindow)) {
+                        patternDetector.clearBuffer();
+                        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+                                null,
+                                "The expected window is not active. Replay was canceled.",
+                                "Automation Assistant",
+                                JOptionPane.WARNING_MESSAGE));
+                        return;
+                    }
+                }
+
+                replayEngine.replay(remainingActions);
                 patternDetector.clearBuffer();
             } else {
                 sequenceStore.recordDismissal(match.getId());
