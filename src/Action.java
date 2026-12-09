@@ -3,6 +3,10 @@
 public class Action {
 
     public static final int NO_KEY_CODE = -1;
+
+    // clicks this close together (in pixels) count as the same click,
+    // since nobody clicks the exact same pixel twice
+    public static final int CLICK_TOLERANCE_PX = 10;
     private static final String ARROW_UP   = "\uD83E\uDC45"; // 🡅
     private static final String ARROW_DOWN = "\uD83E\uDC47"; // 🡇
 
@@ -83,17 +87,61 @@ public class Action {
 
     // Only type and value count, so timing doesn't matter. Window is left out
     // because titles change often (e.g. "Book1 - Excel" vs "Book2 - Excel").
+    // Clicks match if they're the same button and within CLICK_TOLERANCE_PX.
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof Action)) {
             return false;
         }
         Action other = (Action) obj;
-        return this.type == other.type && this.value.equals(other.value);
+        if (this.type != other.type) {
+            return false;
+        }
+        if (type == ActionType.MOUSE_CLICK) {
+            return clicksMatch(this.value, other.value);
+        }
+        return this.value.equals(other.value);
+    }
+
+    // "LEFT@500,300" and "LEFT@505,296" are the same click
+    private static boolean clicksMatch(String a, String b) {
+        int[] p = clickPosition(a);
+        int[] q = clickPosition(b);
+        if (p == null || q == null) {
+            return a.equals(b); // not in BUTTON@x,y format, compare exactly
+        }
+        return clickButton(a).equals(clickButton(b))
+                && Math.abs(p[0] - q[0]) <= CLICK_TOLERANCE_PX
+                && Math.abs(p[1] - q[1]) <= CLICK_TOLERANCE_PX;
+    }
+
+    private static String clickButton(String value) {
+        int at = value.indexOf('@');
+        return at < 0 ? value : value.substring(0, at);
+    }
+
+    private static int[] clickPosition(String value) {
+        int at = value.indexOf('@');
+        int comma = value.indexOf(',', at + 1);
+        if (at < 0 || comma < 0) {
+            return null;
+        }
+        try {
+            int x = Integer.parseInt(value.substring(at + 1, comma).trim());
+            int y = Integer.parseInt(value.substring(comma + 1).trim());
+            return new int[] {x, y};
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     @Override
     public int hashCode() {
+        // clicks that are close together have to get the same hash,
+        // so only the button counts for clicks
+        if (type == ActionType.MOUSE_CLICK) {
+            return type.hashCode() * 31 + clickButton(value).hashCode();
+        }
         return type.hashCode() * 31 + value.hashCode();
     }
 

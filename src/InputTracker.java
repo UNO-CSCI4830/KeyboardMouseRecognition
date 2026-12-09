@@ -50,6 +50,11 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
             0x0E38, NativeKeyEvent.VC_ALT,
             0x0E5C, NativeKeyEvent.VC_META);
 
+    // keys that get held down while pressing other keys (Ctrl+C, Shift+A)
+    private static final Set<Integer> MODIFIERS = Set.of(
+            NativeKeyEvent.VC_SHIFT, NativeKeyEvent.VC_CONTROL,
+            NativeKeyEvent.VC_ALT, NativeKeyEvent.VC_META);
+
     public void setListener(Consumer<Action> listener) {
         this.listener = listener;
     }
@@ -118,13 +123,28 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
         }
         keysHeld.add(code);
         capture(ActionType.KEY_PRESS, keyName(code), toRobotKeyCode(code));
+
+        // When typing fast the next key is often pressed before the last one is let go,
+        // and that order changes every time, so the same words wouldn't match.
+        // For normal keys, record the release right away so the order is always the same.
+        if (!isModifier(code)) {
+            capture(ActionType.KEY_RELEASE, keyName(code), toRobotKeyCode(code));
+        }
     }
 
     @Override
     public void nativeKeyReleased(NativeKeyEvent e) {
         int code = e.getKeyCode();
         keysHeld.remove(code);
-        capture(ActionType.KEY_RELEASE, keyName(code), toRobotKeyCode(code));
+
+        // normal keys already recorded their release when they were pressed
+        if (isModifier(code)) {
+            capture(ActionType.KEY_RELEASE, keyName(code), toRobotKeyCode(code));
+        }
+    }
+
+    private static boolean isModifier(int nativeCode) {
+        return MODIFIERS.contains(toLeftSide(nativeCode));
     }
 
     private static int toLeftSide(int nativeCode) {
