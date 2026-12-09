@@ -45,7 +45,7 @@ Unlike macro recorders, you don't have to set anything up. The app learns workfl
 
 **Requirements:** Windows 10 or 11, JDK 17 or newer, and Maven.
 
-To install the packaged app, see the installation guide. To build from source:
+To install the packaged app, see the [installation guide](INSTALL.md). To build from source:
 
 ```bash
 git clone https://github.com/UNO-CSCI4830/KeyboardMouseRecognition.git
