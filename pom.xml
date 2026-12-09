@@ -141,6 +141,7 @@
                                         <argument>--win-shortcut</argument>
                                         <argument>--win-dir-chooser</argument>
                                         <argument>--win-console</argument>
+										<argument>--java-options</argument><argument>-Djnativehook.lib.path=%LOCALAPPDATA%\AutomationAssistant\native</argument>
                                     </arguments>
                                 </configuration>
                             </execution>
