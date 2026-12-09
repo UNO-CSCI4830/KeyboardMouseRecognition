@@ -10,6 +10,9 @@ import java.awt.TrayIcon;
 import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.io.InputStream;
+//darkmode(win) detection
+import com.sun.jna.platform.win32.Advapi32Util;
+import com.sun.jna.platform.win32.WinReg;
 
 // System Tray: double-click/right-click>Settings for settings
 public class TrayMenu {
@@ -59,20 +62,60 @@ public class TrayMenu {
         }
     }
 
+    private static boolean isDarkTheme() {
+        String os = System.getProperty("os.name", "").toLowerCase();
+        try {
+            if (os.contains("win")) {
+                return WindowsTheme.isDark();
+            }
+            if (os.contains("linux")) {
+                return KDEIsDark();
+            }
+        } catch (Throwable t) {
+            //unsupported platform
+        }
+        return false;
+    }
+    private static class WindowsTheme {
+        static boolean isDark() {
+            //SystemUsesLightTheme is for system/shell darkmode
+            return Advapi32Util.registryGetIntValue(WinReg.HKEY_CURRENT_USER,
+                    "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                    "SystemUsesLightTheme") == 0;
+        }
+    }
+    private static boolean KDEIsDark() throws IOException {
+        Process p = new ProcessBuilder("kreadconfig6", "--file", "kdeglobals",
+                "--group", "General", "--key", "ColorScheme").start();
+        return new String(p.getInputStream().readAllBytes()).toLowerCase().contains("dark");
+    }
+
+
     // load tray-icon from classpath (src/main/resources/tray-icon.png).
     private static Image loadIcon() {
-        try (InputStream in = TrayMenu.class.getResourceAsStream("/tray-icon.png")) {
+        if (isDarkTheme()) {
+            Image dark = readIcon("/tray-icon-dark.png");
+            if (dark != null) {
+                return dark;
+            }
+            System.out.println("[TrayMenu] darkmode icon missing");
+        }
+        return readIcon("/tray-icon.png");
+    }
+
+    private static Image readIcon(String resource) {
+        try (InputStream in = TrayMenu.class.getResourceAsStream(resource)) {
             if (in == null) {
-                System.out.println("[TrayMenu] tray-icon.png not found");
+                System.out.println("[TrayMenu] " + resource + " not found");
                 return null;
             }
             Image image = ImageIO.read(in);
             if (image == null) {
-                System.out.println("[TrayMenu] tray-icon.png read error [null]");
+                System.out.println("[TrayMenu] " + resource + " read error [null]");
             }
             return image;
         } catch (IOException e) {
-            System.out.println("[TrayMenu] tray-icon.png read error [IOException]" + e.getMessage());
+            System.out.println("[TrayMenu] " + resource + " read error [IOException]" + e.getMessage());
             return null;
         }
     }
