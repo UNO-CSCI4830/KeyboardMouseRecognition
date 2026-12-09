@@ -108,8 +108,10 @@ public class SettingsPage {
             minMatch.setValue(DEFAULT_MIN_MATCH);
             error.setText("");
         });
+        reset.setId("reset"); //JUNIT labels
 
         Button save = new Button("Save Config and Exit Menu");
+        save.setId("save");
 
         Button quit = new Button("Quit application");
         quit.setOnAction(e -> {
@@ -117,6 +119,7 @@ public class SettingsPage {
             Platform.exit();
             System.exit(0);
         });
+        quit.setId("quit");
 
         VBox root = new VBox(10, recording,
                 new Label("Popup timeout (seconds):"), timeout,
