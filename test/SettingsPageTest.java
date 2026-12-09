@@ -1,33 +1,35 @@
-import javafx.application.Platform;
-import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
-import javafx.scene.control.Slider;
-import javafx.scene.control.TextField;
-import javafx.stage.Stage;
-import javafx.stage.Window;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.AfterEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import javafx.application.Platform;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.TextField;
+import javafx.stage.Stage;
+import javafx.stage.Window;
 
 class SettingsPageTest {
 
     private static final String TEST_DB = "test.db";
 
     private InputTracker tracker;
+    private HotKeyState hotkeystate; 
     private NotifPopup popup;
     private SequenceStore sequencemart;
     private SequenceLearner learner;
@@ -43,7 +45,7 @@ class SettingsPageTest {
         deleteTestDb(); //clear test DBs
 
         tracker = new InputTracker();
-        popup = new NotifPopup(tracker);
+        popup = new NotifPopup(tracker, hotkeystate);
         sequencemart = new SequenceStore(TEST_DB);
         learner = new SequenceLearner(sequencemart);
         detector = new PatternDetector(sequencemart, tracker);
