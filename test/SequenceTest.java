@@ -4,7 +4,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
 
-class SequenceTest2 {
+class SequenceTest {
 
     @Test
     void getRemainingActionsReturnsTheSuffixInOrder() {

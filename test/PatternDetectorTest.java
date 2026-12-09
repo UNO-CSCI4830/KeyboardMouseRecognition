@@ -100,6 +100,7 @@ class PatternDetectorTest {
             sequence.addAction(keyPress(key));
         }
         store.saveSequence(sequence);
+        store.incrementOccurrences(sequence.getId());
         return sequence.getId();
     }
 
