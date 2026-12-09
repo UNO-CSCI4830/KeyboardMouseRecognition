@@ -11,6 +11,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import java.io.IOException;
 
 public class SettingsPage {
     // factory defaults, same as the original values in each class
@@ -146,6 +147,12 @@ public class SettingsPage {
                 patternDetector.setMinMatchLength((int) Math.round(minMatch.getValue()));
                 notifPopup.setTimeoutMs(seconds * 1000);
                 inputTracker.setRecording(recording.isSelected());
+				try {
+                    Config.save(notifPopup, inputTracker, sequenceLearner, patternDetector);
+                } catch (IOException ex) {
+                    error.setText("Applied, but couldn't write config.ini: " + ex.getMessage());
+                    return; // keep the window open so the message is seen
+                }
                 stage.close();
             } catch (NumberFormatException ex) {
                 error.setText("Timeout must be an integer above 0");
