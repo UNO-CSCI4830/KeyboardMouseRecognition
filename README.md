@@ -13,7 +13,10 @@ Unlike macro recorders, you don't have to set anything up. The app learns workfl
 ## How it works
 
 1. **Record:** `InputTracker` captures keyboard and mouse input as `Action` objects, including the delay between actions and the active window.
-2. **Learn:** on every input, `SequenceLearner` checks the recent actions for possible sequences (36 to 80 actions long). New sequences are saved, and repeats increase the sequence's occurrence count.
+   - Pressing a key and releasing it are recorded as **two separate actions** (`KEY_PRESS` and `KEY_RELEASE`), so typing one letter adds two actions.
+   - A mouse click is recorded as **one action** (`MOUSE_CLICK`, with the button and screen position). Press and release aren't separated.
+   - Each scroll-wheel movement is also one action (`MOUSE_SCROLL`).
+2. **Learn:** on every input, `SequenceLearner` checks the recent actions for possible sequences (36 to 80 actions long, which is about 18 to 40 keystrokes). New sequences are saved, and repeats increase the sequence's occurrence count.
 3. **Store:** `SequenceStore` saves sequences and their statistics in a local SQLite database (`automation.db`). It's the only class that runs SQL. A sequence becomes **active**, meaning it can be suggested, once it has occurred at least twice.
 4. **Detect:** `PatternDetector` compares what you're doing now against active sequences and finds those whose first 12 actions match.
 5. **Suggest:** `SuggestionEngine` picks the best match, using its length and your past approvals and dismissals.
