@@ -110,13 +110,14 @@ class NotifPopupTest {
     }
 
     @Test
-    void show_pausesThenResumesInputTracker() {
+    void show_doesNotTouchInputTrackerPause() {
         assumeDisplay();
         popup.setTimeoutMs(203);
 
         popup.show(sampleSequence());
 
-        assertEquals(List.of(true, false), tracker.pauseCalls);
+        // ensure old pause() call logic DOESN'T happen
+        assertEquals(List.of(), tracker.pauseCalls);
     }
 
 
