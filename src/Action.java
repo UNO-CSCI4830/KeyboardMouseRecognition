@@ -3,6 +3,8 @@
 public class Action {
 
     public static final int NO_KEY_CODE = -1;
+    private static final String ARROW_UP   = "\uD83E\uDC45"; // 🡅
+    private static final String ARROW_DOWN = "\uD83E\uDC47"; // 🡇
 
     private final ActionType type;
     private final String value;
@@ -99,4 +101,26 @@ public class Action {
     public String toString() {
         return type + "(" + value + ")";
     }
+	
+	public String toStringPretty() {
+    if (type == ActionType.KEY_PRESS) {
+        return ARROW_DOWN + " " + value; // A 🡇
+    }
+    if (type == ActionType.KEY_RELEASE) {
+        return ARROW_UP + " " + value; // A 🡅
+    }
+    if (type == ActionType.MOUSE_SCROLL) {
+        //positive = down, negative = up
+        return "SCROLL " + (value.startsWith("-") ? ARROW_UP : ARROW_DOWN);
+    }
+	if (type == ActionType.MOUSE_CLICK) {
+		String[] p = value.split("@", 2);
+		if (p.length == 2 && !p[0].isEmpty()) {
+			return p[0].substring(0, 1).toUpperCase() + p[0].substring(1).toLowerCase()
+					+ " Click @ " + p[1];
+		}
+	}
+    return toString(); // catchall for anything that ISN'T changed to look nice
+}
+
 }
