@@ -1,7 +1,7 @@
 import java.awt.Robot;
 import java.awt.event.InputEvent;
-import java.util.List;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -13,8 +13,10 @@ public class ReplayEngine {
 
     private volatile boolean stopRequested = false;
     private final Set<Integer> keysHeld = new HashSet<>();
+    private final HotKeyState hotkeyState;
 
-    public ReplayEngine() {
+    public ReplayEngine(HotKeyState hotkeyState) {
+        this.hotkeyState = hotkeyState; 
         try {
             robot = new Robot();
         } catch (Exception e) {
@@ -28,12 +30,13 @@ public class ReplayEngine {
 
     public void replay(List<Action> actions) {
         stopRequested = false;
+        hotkeyState.consumeStopReplay();
 
         try {
             for (Action action : actions) {
                 waitForActionDelay(action.getDelayMs());
 
-                if (stopRequested) {
+                if (stopRequested || hotkeyState.consumeStopReplay()) {
                     break;
                 }
 

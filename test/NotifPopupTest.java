@@ -1,9 +1,3 @@
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import javax.swing.JButton;
-import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
@@ -11,8 +5,17 @@ import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import javax.swing.JButton;
+import javax.swing.SwingUtilities;
+
+import org.junit.jupiter.api.AfterEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 class NotifPopupTest {
 
@@ -30,13 +33,18 @@ class NotifPopupTest {
             super.setPaused(paused);
         }
     }
+    private static class hotKeyState extends HotKeyState {
+       
+    }
     private RecordingTracker tracker;
+    private hotKeyState hotkeystate; 
     private NotifPopup popup;
 
     @BeforeEach
     void setUp() {
         tracker = new RecordingTracker();
-        popup = new NotifPopup(tracker);
+        hotkeystate = new hotKeyState(); 
+        popup = new NotifPopup(tracker, hotkeystate);
     }
 
     @AfterEach

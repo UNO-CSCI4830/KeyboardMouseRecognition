@@ -1,19 +1,21 @@
 //I do not miss writing Java code...
-import javax.swing.JOptionPane;
-import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
-import javax.swing.JDialog;
-import javax.swing.Timer;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
-import javax.swing.JTextArea;
+
+import javax.swing.JDialog;
+import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import javax.swing.UIManager;
 public class NotifPopup {
 
     // Ignoring after 15(default) seconds == cancel.
     public static final int DEFAULT_TIMEOUT_MS = 15_000;
     private static final int MARGIN = 16; //play with this value to adjust screen safe are
     private volatile int timeoutMs  = DEFAULT_TIMEOUT_MS; // changeable timeout setting
+    private final HotKeyState hotkeyState;
 
     public int getTimeoutMs() {
         return timeoutMs;
@@ -26,9 +28,10 @@ public class NotifPopup {
     }
     private final InputTracker inputTracker;
 
-    public NotifPopup(InputTracker inputTracker) {
+    public NotifPopup(InputTracker inputTracker, HotKeyState hotkeyState) {
         String LAF;
         this.inputTracker = inputTracker;
+        this.hotkeyState = hotkeyState; 
         if (System.getProperty("os.name", "").toLowerCase().contains("linux")) {
             // GTK set explicitly on Linux [i love you archwiki]
             LAF = "com.sun.java.swing.plaf.gtk.GTKLookAndFeel";
@@ -53,6 +56,10 @@ public class NotifPopup {
         //initialize logging variables
         final long start = System.currentTimeMillis();
         final boolean[] timedOut = { false }; //if we hit timeoutMs
+
+        hotkeyState.consumeApprovePopup();
+        hotkeyState.consumeDismissPopup();
+        
         log(start, "show() called, sequence has " + match.size() + " actions");
 
         Object[] choices = {"Automate!", "Nope!"};
@@ -88,7 +95,24 @@ public class NotifPopup {
                 timeout.setRepeats(false);
                 timeout.start();
                 log(start, "showing dialog (timeout " + timeoutMs + "ms)");
+
+                Timer hotkeyTimer = new Timer(50, e -> {
+
+                    if (hotkeyState.consumeApprovePopup()) {
+                        pane.setValue(choices[0]);
+                        dialog.dispose();
+                    } else if (hotkeyState.consumeDismissPopup()) {
+                        pane.setValue(choices[1]);
+                        dialog.dispose();
+                    }
+
+                });
+
+                hotkeyTimer.start();
                 dialog.setVisible(true); // modal: blocks until a button, the X, or the timeout
+                hotkeyTimer.stop();
+                hotkeyState.consumeApprovePopup();
+                hotkeyState.consumeDismissPopup();
                 timeout.stop();
                 log(start, "dialog closed");
             });

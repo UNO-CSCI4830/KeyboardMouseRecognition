@@ -1,3 +1,4 @@
+import com.github.kwhat.jnativehook.GlobalScreen;
 public class Main {
 
     public static void main(String[] args) {
@@ -10,14 +11,16 @@ public class Main {
 
         // Input capture
         InputTracker inputTracker = new InputTracker();
+        HotKeyState hotkeyState = new HotKeyState();
+        HotKeyListener hotkeyListener = new HotKeyListener(hotkeyState);
 
         // User interface
-        NotifPopup notifPopup = new NotifPopup(inputTracker);
+        NotifPopup notifPopup = new NotifPopup(inputTracker, hotkeyState);
 
         // Business logic
         SequenceLearner sequenceLearner = new SequenceLearner(sequenceStore); 
         PatternDetector patternDetector = new PatternDetector(sequenceStore, inputTracker);
-        ReplayEngine replayEngine = new ReplayEngine();
+        ReplayEngine replayEngine = new ReplayEngine(hotkeyState);
         SuggestionEngine suggestionEngine = new SuggestionEngine(sequenceStore);
 
         // Settings Page
@@ -39,5 +42,6 @@ public class Main {
         inputTracker.setListener(controller::handleAction);
         System.out.println("Automation Assistant Started");
         inputTracker.start();
+        GlobalScreen.addNativeKeyListener(hotkeyListener);
     }
 }
