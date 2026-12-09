@@ -56,6 +56,10 @@ public class NotifPopup {
         //initialize logging variables
         final long start = System.currentTimeMillis();
         final boolean[] timedOut = { false }; //if we hit timeoutMs
+
+        hotkeyState.consumeApprovePopup();
+        hotkeyState.consumeDismissPopup();
+        
         log(start, "show() called, sequence has " + match.size() + " actions");
 
         Object[] choices = {"Automate!", "Nope!"};
