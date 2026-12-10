@@ -44,12 +44,14 @@ class SettingsPageTest {
 
         deleteTestDb(); //clear test DBs
 
+        hotkeystate = new HotKeyState();
+        SettingsPage.applyDefaults(hotkeystate);
         tracker = new InputTracker();
         popup = new NotifPopup(tracker, hotkeystate);
         sequencemart = new SequenceStore(TEST_DB);
         learner = new SequenceLearner(sequencemart);
         detector = new PatternDetector(sequencemart, tracker);
-        settingsPage = new SettingsPage(popup, tracker, learner, detector); // also starts JavaFX
+        settingsPage = new SettingsPage(popup, tracker, learner, detector, hotkeystate); // also starts JavaFX
 		System.setProperty("automation.config", Path.of("test-config.ini").toString());
     }
 

@@ -1,3 +1,7 @@
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -10,24 +14,49 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Properties;
+
 
 public class SequenceStore {
 
     private final Connection connection;
     private final List<Sequence> sequences = new ArrayList<>();
     private final List<Sequence> activeSequences = new ArrayList<>();
+
     // ACTIVE_THRESHOLD determines how many times a sequence must be repeated before it can be considered for matching.
     // ACTIVE_THRESHOLD would work as a settings value.
     private static final int ACTIVE_THRESHOLD = 2;
     // MAX_CANDIDATE_SEQUENCES determines how many random sequences can be recorded before sequences need to be removed.
     // MAX_CANDIDATE_SEQUENCES would work as a settings value (so users can trade off between storage and performance).
     private static final int MAX_CANDIDATE_SEQUENCES = 10000;
-
+    //we don't use String anymore
+    @Deprecated
     public SequenceStore(String databaseFile) {
+        this(databaseFile, null, true);
+    }
+
+    //CHACHA20 encrypt
+    public SequenceStore(String databaseFile, char[] password) {
+        this(databaseFile, password, false);
+    }
+
+    private SequenceStore(String databaseFile, char[] password, boolean unencryptedCompatibility) {
+        if (!unencryptedCompatibility && (password == null || password.length == 0)) {
+            throw new IllegalArgumentException("Database password cannot be empty.");
+        }
+
+        Path location = Path.of(databaseFile).toAbsolutePath();
+        try {
+            this.connection = openDatabase(location, password);
+        } catch (SQLException e) {
+            throw new RuntimeException(
+                    unencryptedCompatibility
+                            ? "Unable to connect to SQLite database."
+                            : "Unable to open the encrypted SQLite database. Check the password, cipher compatibility, and database integrity; existing plaintext databases are not converted.",
+                    e);
+        }
 
         try {
-            String location = java.nio.file.Path.of(databaseFile).toAbsolutePath().toString();
-            connection = DriverManager.getConnection("jdbc:sqlite:" + location);
             try (Statement stmt = connection.createStatement()) {
                 stmt.execute("PRAGMA foreign_keys = ON");
                 // WAL + NORMAL makes each commit much faster (doesn't wait on a full disk flush every time)
@@ -36,19 +65,74 @@ public class SequenceStore {
             }
             initializeSchema();
             loadSequencesFromDatabase();
-
         } catch (SQLException e) {
-            throw new RuntimeException("Unable to connect to SQLite database.",e);
+            RuntimeException failure = new RuntimeException(
+                    "Failed to configure or initialize the SQLite database.", e);
+            try {
+                connection.close();
+            } catch (SQLException closeError) {
+                failure.addSuppressed(closeError);
+            }
+            throw failure;
+        } catch (RuntimeException e) {
+            try {
+                connection.close();
+            } catch (SQLException closeError) {
+                e.addSuppressed(closeError);
+            }
+            throw e;
+        }
+    }
+
+    //open encrypted connection
+    private static Connection openDatabase(Path file, char[] password) throws SQLException {
+        // The key has to WITH the connection or the whole thing DIES HORRIBLY.
+        Properties props = new Properties();
+        if (password != null) {
+            for (char character : password) {
+                if (character == '\0') {
+                    throw new IllegalArgumentException("Database password cannot contain a NUL character.");
+                }
+            }
+            props.setProperty("cipher", "chacha20");
+            props.setProperty("key", new String(password));
+        }
+
+        Connection opened = DriverManager.getConnection("jdbc:sqlite:" + file, props);
+        boolean success = false;
+        try {
+            if (password != null) {
+                // a wrong key only shows up on first read
+                verifyDatabaseReadable(opened);
+            }
+            success = true;
+            return opened;
+        } finally {
+            if (!success) {
+                try {
+                    opened.close();
+                } catch (SQLException ignored) {
+                    //Preserve original exceptions
+                }
+            }
+        }
+    }
+
+    private static void verifyDatabaseReadable(Connection connection) throws SQLException {
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT count(*) FROM sqlite_master")) {
+            if (!rs.next()) {
+                throw new SQLException("SQLite did not return the schema verification result.");
+            }
         }
     }
 
     private void initializeSchema() {
-
-        try (java.io.InputStream in = SequenceStore.class.getResourceAsStream("/schema.sql")) {
+        try (InputStream in = SequenceStore.class.getResourceAsStream("/schema.sql")) {
             if (in == null) {
-                throw new java.io.IOException("schema.sql not found on the classpath");
+                throw new IOException("schema.sql not found on the classpath");
             }
-            String schema = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            String schema = new String(in.readAllBytes(), StandardCharsets.UTF_8);
 
             try (Statement stmt = connection.createStatement()) {
 
@@ -126,14 +210,13 @@ public class SequenceStore {
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """;
 
-        String statsSql =
-            """
-            INSERT INTO SequenceStats
-            (
-                SequenceID
-            )
-            VALUES (?)
-            """;
+        String statsSql = """
+                INSERT INTO SequenceStats
+                (
+                    SequenceID
+                )
+                VALUES (?)
+                """;
 
         try (
             PreparedStatement sequenceStmt = connection.prepareStatement(sequenceSql, Statement.RETURN_GENERATED_KEYS);
@@ -378,13 +461,11 @@ public class SequenceStore {
     }
 
     public void incrementOccurrences(int id) {
-
-        String sql =
-            """
-            UPDATE SequenceStats
-            SET OccurrenceCount = OccurrenceCount + 1
-            WHERE SequenceID = ?
-            """;
+        String sql = """
+                UPDATE SequenceStats
+                SET OccurrenceCount = OccurrenceCount + 1
+                WHERE SequenceID = ?
+                """;
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
 

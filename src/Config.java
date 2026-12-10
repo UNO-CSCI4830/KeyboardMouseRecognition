@@ -4,9 +4,16 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.function.Consumer;
 
 // config.ini handler
 public class Config {
+
+    private static volatile HotKeyState hotkeyState;
+
+    public static void setHotKeyState(HotKeyState hotkeyState) {
+        Config.hotkeyState = hotkeyState;
+    }
 
     public static Path path() {
         // test builds go to local config file
@@ -55,6 +62,28 @@ public class Config {
         if (p.getProperty("recording") != null) {
             tracker.setRecording(Boolean.parseBoolean(p.getProperty("recording")));
         }
+
+        HotKeyState state = hotkeyState;
+        if (state != null) {
+            applyHotkey(p, "hotkey_stop_replay", state::setStopReplay);
+            applyHotkey(p, "hotkey_approve_popup", state::setApprovePopup);
+            applyHotkey(p, "hotkey_dismiss_popup", state::setDismissPopup);
+        }
+    }
+
+    private static void applyHotkey(Properties properties, String property,
+                                    Consumer<String> setter) {
+        String binding = properties.getProperty(property);
+        if (binding == null || binding.isBlank()) {
+            return;
+        }
+        try {
+            setter.accept(binding.trim());
+        } catch (IllegalArgumentException e) {
+            // Leave the default/current binding intact rather than failing startup.
+            System.out.println("[Config] ignoring invalid " + property + "='" + binding
+                    + "': " + e.getMessage());
+        }
     }
 
     public static void save(NotifPopup popup, InputTracker tracker,
@@ -65,6 +94,15 @@ public class Config {
         p.setProperty("minSequenceLength", String.valueOf(learner.getMinSequenceLength()));
         p.setProperty("maxSequenceLength", String.valueOf(learner.getMaxSequenceLength()));
         p.setProperty("recording", String.valueOf(tracker.isRecording()));
+
+        // HOTKEYS SECTION
+        HotKeyState state = hotkeyState;
+        if (state != null) {
+            HotKeyState.HotKeyConfiguration config = state.getConfig();
+            p.setProperty("hotkey_stop_replay", config.getStopReplay());
+            p.setProperty("hotkey_approve_popup", config.getApprovePopup());
+            p.setProperty("hotkey_dismiss_popup", config.getDismissPopup());
+        }
 
         Path file = path();
         Path parent = file.getParent();

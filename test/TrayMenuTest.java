@@ -20,7 +20,7 @@ class TrayMenuTest {
         int showCalls = 0;
 
         RecordingSettingsPage() {
-            super(null, null, null, null); // the popup and tracker aren't used by these tests
+            super(null, null, null, null, null); // the popup and tracker aren't used by these tests
         }
 
         @Override
