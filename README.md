@@ -25,9 +25,9 @@ Unlike macro recorders, you don't have to set anything up. The app learns workfl
 
 `Controller` connects these steps, and `Main` starts the app.
 
-## Settings and tray icon
+## Settings
 
-<!-- Madeline: describe the settings page, tray menu and --settings option here -->
+While the app runs, it sits in the system tray. Open **Settings** from the tray icon menu to turn recording on or off and adjust other options. To open settings at startup instead, run the app with `--settings`.
 
 ## Tech stack
 
