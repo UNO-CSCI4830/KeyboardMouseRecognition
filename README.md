@@ -110,3 +110,6 @@ test/              JUnit tests
 | Tyrone Johnson | [tyronemjohnsonii](https://github.com/tyronemjohnsonii) | Software Developer |
 | Madeline Krause | [MaddieMewmews](https://github.com/MaddieMewmews) | Tech Support, Quality Assurance |
 | Marvin Bakar | [m-bakar-0](https://github.com/m-bakar-0) | Scribe, Software Developer |
+
+## Attributions
+* **Logo:** "[Robot arm icon](https://commons.wikimedia.org/wiki/File:Robot_arm_icon.svg)" by [Danilo.mac](https://commons.wikimedia.org/wiki/User:Danilo.mac), licensed under [CC BY-SA 4.0](https://creativecommons.org).
