@@ -86,15 +86,6 @@ public class SettingsPage {
         });
     }
 
-    // Validate hotkey strings: must be non-empty and contain a space
-    // (e.g. "CTRL A", "ALT D", "CTRL BACKQUOTE")
-    private static boolean isValidHotkey(String s) {
-        if (s == null || s.isBlank()) return false;
-        String[] parts = s.trim().split("\\s+");
-        if (parts.length < 2) return false;
-        return true;
-    }
-
     private void showWindow() {
         CheckBox recording = new CheckBox("Action Recording Enabled:");
         recording.setStyle("-fx-font-weight: bold;");
@@ -180,18 +171,19 @@ public class SettingsPage {
                 String stopReplay = stopReplayField.getText().trim();
                 String approvePopup = approvePopupField.getText().trim();
                 String dismissPopup = dismissPopupField.getText().trim();
-
-                // validate hotkeys before saving
-                if (!isValidHotkey(stopReplay)) {
-                    error.setText("Invalid Stop Replay hotkey format");
+                String problem = HotKeyState.validate(stopReplay);
+                if (problem != null) {
+                    error.setText("Stop Replay hotkey: " + problem);
                     return;
                 }
-                if (!isValidHotkey(approvePopup)) {
-                    error.setText("Invalid Approve Popup hotkey format");
+                problem = HotKeyState.validate(approvePopup);
+                if (problem != null) {
+                    error.setText("Approve Popup hotkey: " + problem);
                     return;
                 }
-                if (!isValidHotkey(dismissPopup)) {
-                    error.setText("Invalid Dismiss Popup hotkey format");
+                problem = HotKeyState.validate(dismissPopup);
+                if (problem != null) {
+                    error.setText("Dismiss Popup hotkey: " + problem);
                     return;
                 }
 
@@ -221,7 +213,14 @@ public class SettingsPage {
         stage.show();
     }
 
-    private static final String DEFAULT_STOP_REPLAY = "CTRL BACKQUOTE";
-    private static final String DEFAULT_APPROVE_POPUP = "CTRL A";
-    private static final String DEFAULT_DISMISS_POPUP = "CTRL D";
+    private static final String DEFAULT_STOP_REPLAY = "CTRL ALT BACKQUOTE";
+    private static final String DEFAULT_APPROVE_POPUP = "CTRL ALT Y";
+    private static final String DEFAULT_DISMISS_POPUP = "CTRL ALT N";
+
+    // Initialize hotkeystate
+    public static void applyDefaults(HotKeyState state) {
+        state.setStopReplay(DEFAULT_STOP_REPLAY);
+        state.setApprovePopup(DEFAULT_APPROVE_POPUP);
+        state.setDismissPopup(DEFAULT_DISMISS_POPUP);
+    }
 }

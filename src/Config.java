@@ -4,11 +4,12 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.function.Consumer;
 
 // config.ini handler
 public class Config {
 
-    private static HotKeyState hotkeyState;
+    private static volatile HotKeyState hotkeyState;
 
     public static void setHotKeyState(HotKeyState hotkeyState) {
         Config.hotkeyState = hotkeyState;
@@ -61,16 +62,27 @@ public class Config {
         if (p.getProperty("recording") != null) {
             tracker.setRecording(Boolean.parseBoolean(p.getProperty("recording")));
         }
-        if (hotkeyState != null) {
-            if (p.containsKey("hotkey_stop_replay")) {
-                hotkeyState.setStopReplay(p.getProperty("hotkey_stop_relay"));
-            }
-            if (p.containsKey("hotkey_approve_popup")) {
-                hotkeyState.setApprovePopup(p.getProperty("hotkey_approve_popup"));
-            }
-            if (p.containsKey("hotkey_dismiss_popup")) {
-                hotkeyState.setDismissPopup(p.getProperty("hotkey_dismiss_popup"));
-            }
+
+        HotKeyState state = hotkeyState;
+        if (state != null) {
+            applyHotkey(p, "hotkey_stop_replay", state::setStopReplay);
+            applyHotkey(p, "hotkey_approve_popup", state::setApprovePopup);
+            applyHotkey(p, "hotkey_dismiss_popup", state::setDismissPopup);
+        }
+    }
+
+    private static void applyHotkey(Properties properties, String property,
+                                    Consumer<String> setter) {
+        String binding = properties.getProperty(property);
+        if (binding == null || binding.isBlank()) {
+            return;
+        }
+        try {
+            setter.accept(binding.trim());
+        } catch (IllegalArgumentException e) {
+            // Leave the default/current binding intact rather than failing startup.
+            System.out.println("[Config] ignoring invalid " + property + "='" + binding
+                    + "': " + e.getMessage());
         }
     }
 
@@ -84,8 +96,9 @@ public class Config {
         p.setProperty("recording", String.valueOf(tracker.isRecording()));
 
         // HOTKEYS SECTION
-        if (hotkeyState != null) {
-            HotKeyState.HotKeyConfiguration config = hotkeyState.getConfig();
+        HotKeyState state = hotkeyState;
+        if (state != null) {
+            HotKeyState.HotKeyConfiguration config = state.getConfig();
             p.setProperty("hotkey_stop_replay", config.getStopReplay());
             p.setProperty("hotkey_approve_popup", config.getApprovePopup());
             p.setProperty("hotkey_dismiss_popup", config.getDismissPopup());

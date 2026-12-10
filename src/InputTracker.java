@@ -18,6 +18,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -33,12 +36,25 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
     private static final boolean IS_WINDOWS =
             System.getProperty("os.name", "").toLowerCase().contains("win");
 
-    private Consumer<Action> listener;
+    private volatile Consumer<Action> listener;
     private volatile boolean recording = true;
     private volatile boolean paused = false;
-    private List<Action> recorded = new ArrayList<>();
-    private Set<Integer> keysHeld = new HashSet<>();
-    private long lastActionTime = -1;
+
+    // These objects are read from both the JNativeHook dispatcher and app threads.
+    private final Object recordedLock = new Object();
+    private final List<Action> recorded = new ArrayList<>();
+    private final Set<Integer> keysHeld = new HashSet<>();
+    private volatile long lastActionTime = -1;
+
+    /*
+     * Never execute business logic on JNativeHook's event-dispatch thread. 
+     * A single daemon worker preserves callback ordering so popups work
+     */
+    private final ExecutorService actionDispatcher = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "InputTracker-Action-Dispatcher");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private static final Map<Integer, Integer> KEY_CODES = buildKeyCodeMap();
 
@@ -101,15 +117,36 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
     }
 
     public void record(Action action) {
-        if (!recording || paused) {
-            return;
+        if (action == null) {
+            throw new IllegalArgumentException("Action cannot be null");
         }
-        recorded.add(action);
-        if (recorded.size() > MAX_RECORDED) {
-            recorded.remove(0);
+
+        final Consumer<Action> callback;
+        synchronized (recordedLock) {
+            if (!recording || paused) {
+                return;
+            }
+            recorded.add(action);
+            if (recorded.size() > MAX_RECORDED) {
+                recorded.remove(0);
+            }
+            callback = listener;
         }
-        if (listener != null) {
-            listener.accept(action);
+
+        if (callback != null) {
+            try {
+                actionDispatcher.execute(() -> {
+                    try {
+                        callback.accept(action);
+                    } catch (RuntimeException e) {
+                        System.err.println("[InputTracker] action listener failed: " + e);
+                        e.printStackTrace();
+                    }
+                });
+            } catch (RejectedExecutionException e) {
+                // The application is shutting down; the captured action remains recorded.
+                System.err.println("[InputTracker] action callback was rejected during shutdown");
+            }
         }
     }
 
@@ -118,10 +155,12 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
     @Override
     public void nativeKeyPressed(NativeKeyEvent e) {
         int code = e.getKeyCode();
-        if (keysHeld.contains(code)) {
-            return; // key is being held down
+        synchronized (keysHeld) {
+            if (!keysHeld.add(code)) {
+                return; // key is being held down / OS auto-repeat
+            }
         }
-        keysHeld.add(code);
+
         capture(ActionType.KEY_PRESS, keyName(code), toRobotKeyCode(code));
 
         // When typing fast the next key is often pressed before the last one is let go,
@@ -135,7 +174,9 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
     @Override
     public void nativeKeyReleased(NativeKeyEvent e) {
         int code = e.getKeyCode();
-        keysHeld.remove(code);
+        synchronized (keysHeld) {
+            keysHeld.remove(code);
+        }
 
         // normal keys already recorded their release when they were pressed
         if (isModifier(code)) {
@@ -274,7 +315,9 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
     // true when no keys are held down, so PatternDetector only suggests
     // automations from a clean starting state
     public boolean isKeyboardIdle() {
-        return keysHeld.isEmpty();
+        synchronized (keysHeld) {
+            return keysHeld.isEmpty();
+        }
     }
 
     public void setPaused(boolean paused) {
@@ -282,8 +325,14 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
         lastActionTime = -1; // time spent paused isn't a delay
     }
 
+    public boolean isPaused() {
+        return paused;
+    }
+
     public List<Action> getRecordedActions() {
-        return Collections.unmodifiableList(recorded);
+        synchronized (recordedLock) {
+            return Collections.unmodifiableList(new ArrayList<>(recorded));
+        }
     }
 
     // the newest actions in the input stream (oldest first), for SequenceLearner
@@ -292,15 +341,19 @@ public class InputTracker implements NativeKeyListener, NativeMouseListener, Nat
         if (count < 0) {
             throw new IllegalArgumentException("Count cannot be negative");
         }
-        int start = Math.max(0, recorded.size() - count);
-        return new ArrayList<>(recorded.subList(start, recorded.size()));
+        synchronized (recordedLock) {
+            int start = Math.max(0, recorded.size() - count);
+            return new ArrayList<>(recorded.subList(start, recorded.size()));
+        }
     }
 
     public Sequence makeSequence() {
-        Sequence seq = new Sequence(recorded);
-        recorded = new ArrayList<>();
-        lastActionTime = -1;
-        return seq;
+        synchronized (recordedLock) {
+            Sequence sequence = new Sequence(new ArrayList<>(recorded));
+            recorded.clear();
+            lastActionTime = -1;
+            return sequence;
+        }
     }
 
     // quick test: run this, type and click around for 10 seconds

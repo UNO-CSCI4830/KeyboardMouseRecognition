@@ -3,6 +3,8 @@ import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
 import java.awt.Rectangle;
+import java.lang.reflect.InvocationTargetException;
+import java.awt.image.BufferedImage;
 import javax.swing.ImageIcon;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
@@ -19,17 +21,18 @@ public class NotifPopup {
     private static final int MARGIN = 16; //play with this value to adjust screen safe are
     private volatile int timeoutMs  = DEFAULT_TIMEOUT_MS; // changeable timeout setting
     private final HotKeyState hotkeyState;
+    private final InputTracker inputTracker;
 
     public int getTimeoutMs() {
         return timeoutMs;
     }
+
     public void setTimeoutMs(int timeout) {
         if (timeout <= 0) {
             throw new IllegalArgumentException("Timeout must be positive");
         }
         this.timeoutMs = timeout;
     }
-    private final InputTracker inputTracker;
 
     public NotifPopup(InputTracker inputTracker, HotKeyState hotkeyState) {
         String LAF;
@@ -55,13 +58,20 @@ public class NotifPopup {
     // Build a JButton with icon + hotkey label
     private static javax.swing.JButton makeButton(String text, ImageIcon icon, String hotkeyLabel) {
         javax.swing.JButton button = new javax.swing.JButton();
-        if (icon != null) {
-            // Scale icon to ~32px height for better visibility
-            Image img = icon.getImage();
-            int newHeight = 32;
-            int newWidth = (int) (img.getWidth(null) * (newHeight / (double) img.getHeight(null)));
-            ImageIcon scaled = new ImageIcon(img.getScaledInstance(newWidth, newHeight, Image.SCALE_SMOOTH));
-            button.setIcon(scaled);
+
+        if (icon != null && icon.getImage() != null) {
+            Image image = icon.getImage();
+            int originalHeight = image.getHeight(null);
+            int originalWidth = image.getWidth(null);
+
+            if (originalHeight > 0 && originalWidth > 0) {
+                int newHeight = 32;
+                int newWidth = Math.max(1,
+                        (int) (originalWidth * (newHeight / (double) originalHeight)));
+                Image scaledImage = image.getScaledInstance(
+                        newWidth, newHeight, Image.SCALE_SMOOTH);
+                button.setIcon(new ImageIcon(scaledImage));
+            }
         }
         button.setText(text + " (" + hotkeyLabel + ")");
         return button;
@@ -72,116 +82,164 @@ public class NotifPopup {
     public boolean show(Sequence match) {
         //initialize logging variables
         final long start = System.currentTimeMillis();
-        final boolean[] timedOut = { false }; //if we hit timeoutMs
-        final boolean[] closed   = { false }; //guard against double-dispose
+        final boolean[] approvedResult = { false };
 
-        log(start, "show() called, sequence has " + match.size() + " actions");
+        Runnable showTask = () -> {
+            final boolean[] timedOut = { false };
+            final boolean[] closed = { false };
 
-        // Icons: checkmark and big ol X (std Swing resources)
-        ImageIcon checkIcon = loadIcon("/javax/swing/resources/check.gif");
-        ImageIcon xIcon = loadIcon("/javax/swing/resources/x.gif");
+            log(start, "on Swing thread, creating dialog for "
+                    + match.size() + " actions");
+        // Icons: checkmark and cancel from a gtk theme i had lying around
+            ImageIcon checkIcon = loadIcon("/dialog-apply.png");
+            ImageIcon xIcon = loadIcon("/dialog-cancel.png");
 
-// Buttons with icons + hotkey labels
-        String approveHotkey = hotkeyState.getApprovePopup();
-        String dismissHotkey = hotkeyState.getDismissPopup();
+            String approveHotkey = hotkeyState.getApprovePopup();
+            String dismissHotkey = hotkeyState.getDismissPopup();
 
-        javax.swing.JButton btnApprove = makeButton("Automate!", checkIcon, approveHotkey);
-        javax.swing.JButton btnDeny = makeButton("Nope!", xIcon, dismissHotkey);
+            javax.swing.JButton btnApprove =
+                    makeButton("Automate!", checkIcon, approveHotkey);
+            javax.swing.JButton btnDeny =
+                    makeButton("Nope!", xIcon, dismissHotkey);
 
-        // One action per line; scrolls if sequence is longer than 10 actions.
-        StringBuilder lines = new StringBuilder();
-        for (Action action : match.getActions()) {
-            lines.append(action.toStringPretty()).append('\n');
-        }
-        JTextArea actionList = new JTextArea(lines.toString(), Math.min(match.size(), 10), 30);
-        actionList.setEditable(false);
+            StringBuilder lines = new StringBuilder();
+            for (Action action : match.getActions()) {
+                lines.append(action.toStringPretty()).append('\n');
+            }
 
-        Object message = new Object[] {
-                "Automate these " +match.size()+ " actions? \uD83E\uDD7A",
-                new JScrollPane(actionList)
-        };
-        JOptionPane pane = new JOptionPane(
-                message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null,
-                new Object[] { btnApprove, btnDeny }, btnApprove);
-        try {
-            SwingUtilities.invokeAndWait(() -> {
-                log(start, "on Swing thread, creating dialog");
-                JDialog dialog = pane.createDialog("Automation Assistant");
-                log(start, "dialog created");
-                dialog.setAlwaysOnTop(true);
-                dialog.setFocusableWindowState(false); // never steal keyboard focus
+            JTextArea actionList =
+                    new JTextArea(lines.toString(), Math.min(match.size(), 10), 30);
+            actionList.setEditable(false);
 
-                // Bottom-right corner, above the taskbar.
-                Rectangle area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-                dialog.setLocation(area.x + area.width - dialog.getWidth() - MARGIN,
-                        area.y + area.height - dialog.getHeight() - MARGIN);
+            Object message = new Object[] {
+                    "Automate these " + match.size() + " actions? \uD83E\uDD7A",
+                    new JScrollPane(actionList)
+            };
 
-                // Wire button clicks to actually close the dialog
-                btnApprove.addActionListener(e -> {
-                    pane.setValue(btnApprove);
+            JOptionPane pane = new JOptionPane(
+                    message,
+                    JOptionPane.QUESTION_MESSAGE,
+                    JOptionPane.DEFAULT_OPTION,
+                    null,
+                    new Object[] { btnApprove, btnDeny },
+                    btnApprove);
+
+            JDialog dialog = pane.createDialog("Automation Assistant");
+            dialog.setAlwaysOnTop(true);
+
+            // Keep the popup from taking focus; JNativeHook receives global keys
+            // independently of Swing focus.
+            dialog.setFocusableWindowState(false);
+
+            Rectangle area =
+                    GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            dialog.setLocation(
+                    area.x + area.width - dialog.getWidth() - MARGIN,
+                    area.y + area.height - dialog.getHeight() - MARGIN);
+
+            btnApprove.addActionListener(e -> {
+                pane.setValue(btnApprove);
+                dialog.dispose();
+            });
+
+            btnDeny.addActionListener(e -> {
+                pane.setValue(btnDeny);
+                dialog.dispose();
+            });
+
+            Timer timeout = new Timer(timeoutMs, e -> {
+                if (!closed[0] && dialog.isDisplayable()) {
+                    timedOut[0] = true;
                     dialog.dispose();
-                });
-                btnDeny.addActionListener(e -> {
-                    pane.setValue(btnDeny);
-                    dialog.dispose();
-                });
+                }
+            });
+            timeout.setRepeats(false);
 
-                // Timeout timer, the timer for timeouts,timeout's timer, the timer specifically for timeouts
-                Timer timeout = new Timer(timeoutMs, e -> {
-                    if (!closed[0]) {
-                        timedOut[0] = true;
-                        dialog.dispose();
-                    }
-                });
-                timeout.setRepeats(false);
+
+            long popupRegistration = hotkeyState.registerPopupHandler(
+                    new HotKeyState.PopupHotkeyHandler() {
+                        @Override
+                        public void approve() {
+                            SwingUtilities.invokeLater(() -> {
+                                if (!closed[0] && dialog.isShowing()) {
+                                    log(start, "HOTKEY APPROVE received");
+                                    pane.setValue(btnApprove);
+                                    dialog.dispose();
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void dismiss() {
+                            SwingUtilities.invokeLater(() -> {
+                                if (!closed[0] && dialog.isShowing()) {
+                                    log(start, "HOTKEY DISMISS received");
+                                    pane.setValue(btnDeny);
+                                    dialog.dispose();
+                                }
+                            });
+                        }
+                    });
+
+            try {
                 timeout.start();
                 log(start, "showing dialog (timeout " + timeoutMs + "ms)");
 
-                // Hotkey polling timer
-                Timer hotkeyTimer = new Timer(50, e -> {
+                // Preserve requests made programmatically before dialog opened
+                boolean pendingApprove = hotkeyState.consumeApprovePopup();
+                boolean pendingDismiss = hotkeyState.consumeDismissPopup();
 
-                    boolean approved = hotkeyState.consumeApprovePopup();
-                    boolean dismissed = hotkeyState.consumeDismissPopup();
-
-                    if (approved) {
-                        log(start, "HOTKEY APPROVE consumed → closing dialog");
+                if (pendingApprove || pendingDismiss) {
+                    if (pendingApprove) {
                         pane.setValue(btnApprove);
-                        dialog.dispose();
                     }
-                    if (dismissed) {
-                        log(start, "HOTKEY DISMISS consumed → closing dialog");
+                    if (pendingDismiss) {
+                        // If both were pending, dismissal wins, as in the old timer.
                         pane.setValue(btnDeny);
-                        dialog.dispose();
                     }
-
-                });
-
-                hotkeyTimer.start();
-                dialog.setVisible(true); // modal: blocks until a button, the X, or the timeout
-
-                hotkeyTimer.stop();
-                hotkeyState.consumeApprovePopup();
-                hotkeyState.consumeDismissPopup();
-                timeout.stop();
+                    dialog.dispose();
+                } else {
+                    dialog.setVisible(true); // modal; Swing runs a nested event loop
+                }
+            } finally {
                 closed[0] = true;
+                timeout.stop();
+                hotkeyState.unregisterPopupHandler(popupRegistration);
+                if (dialog.isDisplayable()) {
+                    dialog.dispose();
+                }
                 log(start, "dialog closed");
-            });
-        } catch (Exception e) {
-            log(start, "error showing popup: " + e);
-            e.printStackTrace();
+            }
+
+            Object value = pane.getValue();
+            approvedResult[0] = btnApprove.equals(value);
+
+            String outcome = approvedResult[0] ? "approved"
+                    : timedOut[0] ? "timed out (counted as dismissed)"
+                    : btnDeny.equals(value) ? "dismissed"
+                    : "closed without choosing (counted as dismissed)";
+            log(start, "result: " + outcome);
+        };
+
+        try {
+            if (SwingUtilities.isEventDispatchThread()) {
+                showTask.run();
+            } else {
+                SwingUtilities.invokeAndWait(showTask);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log(start, "interrupted while showing popup");
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            log(start, "error showing popup: " + cause);
+            cause.printStackTrace();
         }
-        //return code with logging
-        Object value = pane.getValue();
-        boolean approved = btnApprove.equals(value);
-        String outcome = approved ? "approved"
-                : timedOut[0] ? "timed out (counted as dismissed)"
-                : btnDeny.equals(value) ? "dismissed"
-                : "closed without choosing (counted as dismissed)";
-        log(start, "result: " + outcome);
-        return approved;
+
+        return approvedResult[0];
     }
     private static ImageIcon loadIcon(String path) {
-        var url = NotifPopup.class.getResource(path);
+        java.net.URL url = NotifPopup.class.getResource(path);
         return url != null ? new ImageIcon(url) : null;
     }
 

@@ -40,9 +40,9 @@
 
         <!-- SQLite database driver (SequenceStore) -->
         <dependency>
-            <groupId>org.xerial</groupId>
+            <groupId>io.github.willena</groupId>
             <artifactId>sqlite-jdbc</artifactId>
-            <version>3.47.1.0</version>
+            <version>3.53.4.0</version>
         </dependency>
 
         <!-- JUnit for unit tests (SequenceStore) -->
@@ -141,7 +141,7 @@
                                         <argument>--win-shortcut</argument>
                                         <argument>--win-dir-chooser</argument>
                                         <argument>--win-console</argument>
-										<argument>--java-options</argument><argument>-Djnativehook.lib.path=%LOCALAPPDATA%\AutomationAssistant\native</argument>
+                                        <argument>--java-options</argument><argument>-Djnativehook.lib.path=%LOCALAPPDATA%\AutomationAssistant\native\</argument>
                                     </arguments>
                                 </configuration>
                             </execution>
