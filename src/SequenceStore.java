@@ -14,6 +14,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Properties;
+
 
 public class SequenceStore {
 
@@ -84,13 +86,23 @@ public class SequenceStore {
 
     //open encrypted connection
     private static Connection openDatabase(Path file, char[] password) throws SQLException {
-        Connection opened = DriverManager.getConnection("jdbc:sqlite:" + file);
+        // The key has to WITH the connection or the whole thing DIES HORRIBLY.
+        Properties props = new Properties();
+        if (password != null) {
+            for (char character : password) {
+                if (character == '\0') {
+                    throw new IllegalArgumentException("Database password cannot contain a NUL character.");
+                }
+            }
+            props.setProperty("cipher", "chacha20");
+            props.setProperty("key", new String(password));
+        }
+
+        Connection opened = DriverManager.getConnection("jdbc:sqlite:" + file, props);
         boolean success = false;
         try {
             if (password != null) {
-                setCipher(opened);
-                applyPasswordKey(opened, password);
-                // PRAGMA key succeeds before the key is actually used
+                // a wrong key only shows up on first read
                 verifyDatabaseReadable(opened);
             }
             success = true;
@@ -100,35 +112,9 @@ public class SequenceStore {
                 try {
                     opened.close();
                 } catch (SQLException ignored) {
-                    //Preserve the original connection/configuration exceptions
+                    //Preserve original exceptions
                 }
             }
-        }
-    }
-
-    private static void setCipher(Connection connection) throws SQLException {
-        //Select Chacha20
-        try (Statement stmt = connection.createStatement()) {
-            stmt.execute("PRAGMA cipher = 'chacha20'");
-        }
-    }
-
-    private static void applyPasswordKey(Connection connection, char[] password) throws SQLException {
-        StringBuilder sql = new StringBuilder("PRAGMA key = '");
-        for (char character : password) {
-            if (character == '\0') {
-                throw new IllegalArgumentException("Database password cannot contain a NUL character.");
-            }
-            if (character == '\'') {
-                sql.append("''"); // Escape SQL string-literal quotes.
-            } else {
-                sql.append(character);
-            }
-        }
-        sql.append('\'');
-
-        try (Statement stmt = connection.createStatement()) {
-            stmt.execute(sql.toString());
         }
     }
 

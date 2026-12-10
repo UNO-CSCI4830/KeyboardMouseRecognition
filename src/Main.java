@@ -80,11 +80,14 @@ public class Main {
         try {
             sequenceStore = new SequenceStore(DB_PATH.toString(), databasePassword);
         } catch (RuntimeException e) {
-            System.err.println("[Database] " + e.getMessage());
+            // print decrypt errors
+            for (Throwable t = e; t != null; t = t.getCause()) {
+                System.err.println("[Database] " + t);
+            }
             if (!GraphicsEnvironment.isHeadless()) {
                 JOptionPane.showMessageDialog(
                         null,
-                        e.getMessage(),
+                        e.getMessage() + (e.getCause() != null ? "\n\n" + e.getCause().getMessage() : ""),
                         "Automation Assistant — Database Error",
                         JOptionPane.ERROR_MESSAGE);
             }
@@ -93,7 +96,6 @@ public class Main {
             Arrays.fill(databasePassword, '\0');
         }
         Runtime.getRuntime().addShutdownHook(new Thread(sequenceStore::close));
-
         SettingsPage.applyDefaults(hotkeyState); // defaults live in SettingsPage
         Config.setHotKeyState(hotkeyState);      // before Config.load, or hotkeys aren't read/written
 
