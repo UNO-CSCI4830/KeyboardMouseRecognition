@@ -1,7 +1,9 @@
 //I do not miss writing Java code...
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
+import java.awt.Image;
 import java.awt.Rectangle;
-
+import javax.swing.ImageIcon;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
@@ -9,6 +11,7 @@ import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
+
 public class NotifPopup {
 
     // Ignoring after 15(default) seconds == cancel.
@@ -49,6 +52,20 @@ public class NotifPopup {
         System.out.println("[NotifPopup +" + (System.currentTimeMillis() - start) + "ms] " + message);
     }
 
+    // Build a JButton with icon + hotkey label
+    private static javax.swing.JButton makeButton(String text, ImageIcon icon, String hotkeyLabel) {
+        javax.swing.JButton button = new javax.swing.JButton();
+        if (icon != null) {
+            // Scale icon to ~32px height for better visibility
+            Image img = icon.getImage();
+            int newHeight = 32;
+            int newWidth = (int) (img.getWidth(null) * (newHeight / (double) img.getHeight(null)));
+            ImageIcon scaled = new ImageIcon(img.getScaledInstance(newWidth, newHeight, Image.SCALE_SMOOTH));
+            button.setIcon(scaled);
+        }
+        button.setText(text + " (" + hotkeyLabel + ")");
+        return button;
+    }
 
     // Approval notification
     // Return T/F based on user choice
@@ -56,13 +73,20 @@ public class NotifPopup {
         //initialize logging variables
         final long start = System.currentTimeMillis();
         final boolean[] timedOut = { false }; //if we hit timeoutMs
+        final boolean[] closed   = { false }; //guard against double-dispose
 
-        hotkeyState.consumeApprovePopup();
-        hotkeyState.consumeDismissPopup();
-        
         log(start, "show() called, sequence has " + match.size() + " actions");
 
-        Object[] choices = {"Automate!", "Nope!"};
+        // Icons: checkmark and big ol X (std Swing resources)
+        ImageIcon checkIcon = loadIcon("/javax/swing/resources/check.gif");
+        ImageIcon xIcon = loadIcon("/javax/swing/resources/x.gif");
+
+// Buttons with icons + hotkey labels
+        String approveHotkey = hotkeyState.getApprovePopup();
+        String dismissHotkey = hotkeyState.getDismissPopup();
+
+        javax.swing.JButton btnApprove = makeButton("Automate!", checkIcon, approveHotkey);
+        javax.swing.JButton btnDeny = makeButton("Nope!", xIcon, dismissHotkey);
 
         // One action per line; scrolls if sequence is longer than 10 actions.
         StringBuilder lines = new StringBuilder();
@@ -77,7 +101,8 @@ public class NotifPopup {
                 new JScrollPane(actionList)
         };
         JOptionPane pane = new JOptionPane(
-                message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, choices, choices[0]);
+                message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null,
+                new Object[] { btnApprove, btnDeny }, btnApprove);
         try {
             SwingUtilities.invokeAndWait(() -> {
                 log(start, "on Swing thread, creating dialog");
@@ -91,18 +116,41 @@ public class NotifPopup {
                 dialog.setLocation(area.x + area.width - dialog.getWidth() - MARGIN,
                         area.y + area.height - dialog.getHeight() - MARGIN);
 
-                Timer timeout = new Timer(timeoutMs, e -> {timedOut[0] = true; dialog.dispose();});
+                // Wire button clicks to actually close the dialog
+                btnApprove.addActionListener(e -> {
+                    pane.setValue(btnApprove);
+                    dialog.dispose();
+                });
+                btnDeny.addActionListener(e -> {
+                    pane.setValue(btnDeny);
+                    dialog.dispose();
+                });
+
+                // Timeout timer, the timer for timeouts,timeout's timer, the timer specifically for timeouts
+                Timer timeout = new Timer(timeoutMs, e -> {
+                    if (!closed[0]) {
+                        timedOut[0] = true;
+                        dialog.dispose();
+                    }
+                });
                 timeout.setRepeats(false);
                 timeout.start();
                 log(start, "showing dialog (timeout " + timeoutMs + "ms)");
 
+                // Hotkey polling timer
                 Timer hotkeyTimer = new Timer(50, e -> {
 
-                    if (hotkeyState.consumeApprovePopup()) {
-                        pane.setValue(choices[0]);
+                    boolean approved = hotkeyState.consumeApprovePopup();
+                    boolean dismissed = hotkeyState.consumeDismissPopup();
+
+                    if (approved) {
+                        log(start, "HOTKEY APPROVE consumed → closing dialog");
+                        pane.setValue(btnApprove);
                         dialog.dispose();
-                    } else if (hotkeyState.consumeDismissPopup()) {
-                        pane.setValue(choices[1]);
+                    }
+                    if (dismissed) {
+                        log(start, "HOTKEY DISMISS consumed → closing dialog");
+                        pane.setValue(btnDeny);
                         dialog.dispose();
                     }
 
@@ -110,10 +158,12 @@ public class NotifPopup {
 
                 hotkeyTimer.start();
                 dialog.setVisible(true); // modal: blocks until a button, the X, or the timeout
+
                 hotkeyTimer.stop();
                 hotkeyState.consumeApprovePopup();
                 hotkeyState.consumeDismissPopup();
                 timeout.stop();
+                closed[0] = true;
                 log(start, "dialog closed");
             });
         } catch (Exception e) {
@@ -122,12 +172,17 @@ public class NotifPopup {
         }
         //return code with logging
         Object value = pane.getValue();
-        boolean approved = choices[0].equals(value);
+        boolean approved = btnApprove.equals(value);
         String outcome = approved ? "approved"
                 : timedOut[0] ? "timed out (counted as dismissed)"
-                : choices[1].equals(value) ? "dismissed"
+                : btnDeny.equals(value) ? "dismissed"
                 : "closed without choosing (counted as dismissed)";
         log(start, "result: " + outcome);
         return approved;
     }
+    private static ImageIcon loadIcon(String path) {
+        var url = NotifPopup.class.getResource(path);
+        return url != null ? new ImageIcon(url) : null;
+    }
+
 }

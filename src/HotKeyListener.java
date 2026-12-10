@@ -25,19 +25,25 @@ public class HotKeyListener implements NativeKeyListener {
         boolean shift =
             keysHeld.contains(NativeKeyEvent.VC_SHIFT);
 
-        if (!ctrl || !shift) {
+        if (!ctrl) {
             return;
         }
 
+        System.out.println("[HotKeyListener] ctrl=true, shift=" + shift + ", code=" + code
+            + " (VC_" + NativeKeyEvent.getKeyText(code) + ")");
+
         if (code == NativeKeyEvent.VC_BACKQUOTE) {
+            System.out.println("[HotKeyListener] → STOP REPLAY hotkey fired!");
             hotkeyState.requestStopReplay();
         }
 
         if (code == NativeKeyEvent.VC_A) {
+            System.out.println("[HotKeyListener] → APPROVE POPUP hotkey fired!");
             hotkeyState.requestApprovePopup();
         }
 
         if (code == NativeKeyEvent.VC_D) {
+            System.out.println("[HotKeyListener] → DISMISS POPUP hotkey fired!");
             hotkeyState.requestDismissPopup();
         }
     }

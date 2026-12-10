@@ -8,6 +8,12 @@ import java.util.Properties;
 // config.ini handler
 public class Config {
 
+    private static HotKeyState hotkeyState;
+
+    public static void setHotKeyState(HotKeyState hotkeyState) {
+        Config.hotkeyState = hotkeyState;
+    }
+
     public static Path path() {
         // test builds go to local config file
         String override = System.getProperty("automation.config");
@@ -55,6 +61,17 @@ public class Config {
         if (p.getProperty("recording") != null) {
             tracker.setRecording(Boolean.parseBoolean(p.getProperty("recording")));
         }
+        if (hotkeyState != null) {
+            if (p.containsKey("hotkey_stop_replay")) {
+                hotkeyState.setStopReplay(p.getProperty("hotkey_stop_relay"));
+            }
+            if (p.containsKey("hotkey_approve_popup")) {
+                hotkeyState.setApprovePopup(p.getProperty("hotkey_approve_popup"));
+            }
+            if (p.containsKey("hotkey_dismiss_popup")) {
+                hotkeyState.setDismissPopup(p.getProperty("hotkey_dismiss_popup"));
+            }
+        }
     }
 
     public static void save(NotifPopup popup, InputTracker tracker,
@@ -65,6 +82,14 @@ public class Config {
         p.setProperty("minSequenceLength", String.valueOf(learner.getMinSequenceLength()));
         p.setProperty("maxSequenceLength", String.valueOf(learner.getMaxSequenceLength()));
         p.setProperty("recording", String.valueOf(tracker.isRecording()));
+
+        // HOTKEYS SECTION
+        if (hotkeyState != null) {
+            HotKeyState.HotKeyConfiguration config = hotkeyState.getConfig();
+            p.setProperty("hotkey_stop_replay", config.getStopReplay());
+            p.setProperty("hotkey_approve_popup", config.getApprovePopup());
+            p.setProperty("hotkey_dismiss_popup", config.getDismissPopup());
+        }
 
         Path file = path();
         Path parent = file.getParent();

@@ -52,7 +52,7 @@ public class Main {
         NotifPopup notifPopup = new NotifPopup(inputTracker, hotkeyState);
 
         // Business logic
-        SequenceLearner sequenceLearner = new SequenceLearner(sequenceStore); 
+        SequenceLearner sequenceLearner = new SequenceLearner(sequenceStore);
         PatternDetector patternDetector = new PatternDetector(sequenceStore, inputTracker);
         ReplayEngine replayEngine = new ReplayEngine(hotkeyState);
         SuggestionEngine suggestionEngine = new SuggestionEngine(sequenceStore);
@@ -62,7 +62,7 @@ public class Main {
         Config.load(notifPopup, inputTracker, sequenceLearner, patternDetector);
 
         // Settings Page (opens when config.ini missing and/or --settings)
-        SettingsPage settingsPage = new SettingsPage(notifPopup, inputTracker, sequenceLearner, patternDetector);
+        SettingsPage settingsPage = new SettingsPage(notifPopup, inputTracker, sequenceLearner, patternDetector, hotkeyState);
         if (firstRun && !java.util.Arrays.asList(args).contains("--settings")) {
             settingsPage.show();
         }
