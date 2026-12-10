@@ -27,7 +27,7 @@ Unlike macro recorders, you don't have to set anything up. The app learns workfl
 
 ## Settings
 
-While the app runs, it sits in the system tray. Open **Settings** from the tray icon menu to turn recording on or off and adjust other options. To open settings at startup instead, run the app with `--settings`.
+While the app runs, it sits in the system tray. Recording is on by default. Open **Settings** from the tray icon menu to turn recording on or off and adjust other options. To open settings at startup instead, run the app with `--settings`.
 
 ## Tech stack
 
