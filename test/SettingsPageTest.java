@@ -45,6 +45,7 @@ class SettingsPageTest {
         deleteTestDb(); //clear test DBs
 
         hotkeystate = new HotKeyState();
+        SettingsPage.applyDefaults(hotkeystate);
         tracker = new InputTracker();
         popup = new NotifPopup(tracker, hotkeystate);
         sequencemart = new SequenceStore(TEST_DB);

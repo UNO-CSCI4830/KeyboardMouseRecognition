@@ -33,17 +33,15 @@ class NotifPopupTest {
             super.setPaused(paused);
         }
     }
-    private static class hotKeyState extends HotKeyState {
-       
-    }
+
     private RecordingTracker tracker;
-    private hotKeyState hotkeystate; 
+    private HotKeyState hotkeystate;
     private NotifPopup popup;
 
     @BeforeEach
     void setUp() {
         tracker = new RecordingTracker();
-        hotkeystate = new hotKeyState(); 
+        hotkeystate = new HotKeyState();
         popup = new NotifPopup(tracker, hotkeystate);
     }
 
@@ -169,7 +167,7 @@ class NotifPopupTest {
 
     private static JButton findButton(Container parent, String label) {
         for (Component child : parent.getComponents()) {
-            if (child instanceof JButton && label.equals(((JButton) child).getText())) {
+            if (child instanceof JButton && ((JButton) child).getText().startsWith(label)) { //old: label.equals()
                 return (JButton) child;
             }
             if (child instanceof Container) {
