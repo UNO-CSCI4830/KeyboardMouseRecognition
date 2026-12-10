@@ -50,6 +50,7 @@ class SettingsPageTest {
         learner = new SequenceLearner(sequencemart);
         detector = new PatternDetector(sequencemart, tracker);
         settingsPage = new SettingsPage(popup, tracker, learner, detector); // also starts JavaFX
+		System.setProperty("automation.config", Path.of("test-config.ini").toString());
     }
 
     @AfterEach
@@ -67,6 +68,8 @@ class SettingsPageTest {
             sequencemart.close();
             deleteTestDb();
         }
+		System.clearProperty("automation.config");
+        Files.deleteIfExists(Path.of("test-config.ini"));
     }
 
     @Test

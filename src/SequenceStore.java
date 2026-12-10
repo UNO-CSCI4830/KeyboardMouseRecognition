@@ -16,17 +16,18 @@ public class SequenceStore {
     private final Connection connection;
     private final List<Sequence> sequences = new ArrayList<>();
     private final List<Sequence> activeSequences = new ArrayList<>();
-    // ACTIVE_THRESHOLD determines how many times a sequence must be repeated before it can be considered for matching. 
-    // ACTIVE_THRESHOLD would work as a settings value. 
+    // ACTIVE_THRESHOLD determines how many times a sequence must be repeated before it can be considered for matching.
+    // ACTIVE_THRESHOLD would work as a settings value.
     private static final int ACTIVE_THRESHOLD = 2;
-    // MAX_CANDIDATE_SEQUENCES determines how many random sequences can be recorded before sequences need to be removed. 
-    // MAX_CANDIDATE_SEQUENCES would work as a settings value (so users can trade off between storage and performance). 
+    // MAX_CANDIDATE_SEQUENCES determines how many random sequences can be recorded before sequences need to be removed.
+    // MAX_CANDIDATE_SEQUENCES would work as a settings value (so users can trade off between storage and performance).
     private static final int MAX_CANDIDATE_SEQUENCES = 10000;
 
     public SequenceStore(String databaseFile) {
 
         try {
-            connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile);
+            String location = java.nio.file.Path.of(databaseFile).toAbsolutePath().toString();
+            connection = DriverManager.getConnection("jdbc:sqlite:" + location);
             try (Statement stmt = connection.createStatement()) {
                 stmt.execute("PRAGMA foreign_keys = ON");
                 // WAL + NORMAL makes each commit much faster (doesn't wait on a full disk flush every time)
@@ -34,7 +35,7 @@ public class SequenceStore {
                 stmt.execute("PRAGMA synchronous = NORMAL");
             }
             initializeSchema();
-            loadSequencesFromDatabase(); 
+            loadSequencesFromDatabase();
 
         } catch (SQLException e) {
             throw new RuntimeException("Unable to connect to SQLite database.",e);
@@ -43,9 +44,11 @@ public class SequenceStore {
 
     private void initializeSchema() {
 
-        try {
-            // Update this when we change file structure. 
-            String schema = java.nio.file.Files.readString(java.nio.file.Path.of("src", "schema.sql"));
+        try (java.io.InputStream in = SequenceStore.class.getResourceAsStream("/schema.sql")) {
+            if (in == null) {
+                throw new java.io.IOException("schema.sql not found on the classpath");
+            }
+            String schema = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
 
             try (Statement stmt = connection.createStatement()) {
 
@@ -67,7 +70,7 @@ public class SequenceStore {
     private void loadSequencesFromDatabase() {
 
         sequences.clear();
-        activeSequences.clear(); 
+        activeSequences.clear();
 
         String sql =
                 """
@@ -280,7 +283,7 @@ public class SequenceStore {
                 if (!rs.next()) {
                     return null;
                 }
-            
+
                 return new SequenceStats(
                     rs.getInt("SequenceID"),
                     rs.getInt("DetectionCount"),
