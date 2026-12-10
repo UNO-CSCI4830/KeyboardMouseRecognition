@@ -37,13 +37,13 @@ While the app runs, it sits in the system tray. Recording is on by default. Open
 | UI | JavaFX 21 (settings page), Swing/AWT (popups, tray icon) |
 | Input capture | JNativeHook 2.2.2, JNA 5.15 (active window) |
 | Replay | Java `Robot` |
-| Storage | SQLite (sqlite-jdbc 3.47) |
+| Storage | SQLite ([sqlite-jdbc-crypt fork 3.53.4](https://github.com/Willena/sqlite-jdbc-crypt)) |
 | Build | Maven (shade plugin for a runnable JAR) |
 | Testing | JUnit 5 |
 
 ## Getting started
 
-**Requirements:** Windows 10 or 11, JDK 17 or newer, and Maven.
+**Requirements:** Windows 10 or 11, (For Development: JDK 17-25 and Maven).
 
 To install the packaged app, see the [installation guide](INSTALL.md). To build from source:
 
